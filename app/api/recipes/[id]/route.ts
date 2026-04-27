@@ -85,3 +85,37 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
     return NextResponse.json({ error: "Failed to delete recipe" }, { status: 500 })
   }
 }
+
+export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+  try {
+    const body = await req.json()
+    const recipeId = params.id
+    
+    // Only allow updating rating and times_planned via PATCH
+    const updateData: { rating?: number | null; times_planned?: number; updated_at: string } = {
+      updated_at: new Date().toISOString(),
+    }
+    
+    if ('rating' in body) {
+      updateData.rating = body.rating
+    }
+    
+    if ('times_planned' in body) {
+      updateData.times_planned = body.times_planned
+    }
+
+    const { data, error } = await supabaseAdmin
+      .from("recipes")
+      .update(updateData)
+      .eq("id", recipeId)
+      .select()
+      .single()
+
+    if (error) throw error
+
+    return NextResponse.json({ data })
+  } catch (error) {
+    console.error("[v0] Error patching recipe:", error)
+    return NextResponse.json({ error: "Failed to update recipe" }, { status: 500 })
+  }
+}

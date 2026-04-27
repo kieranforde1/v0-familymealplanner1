@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Clock, Trash2, Edit, ChefHat } from "@/components/ui/icons"
 import { isSlowCookerRecipe } from "@/lib/utils/recipe-utils"
+import { StarRating } from "@/components/star-rating"
 
 interface RecipeCardProps {
   recipe: Recipe
@@ -13,6 +14,7 @@ interface RecipeCardProps {
   onEdit?: (recipe: Recipe) => void
   onSelect?: (recipe: Recipe) => void
   onChefMode?: (recipe: Recipe) => void
+  onRatingChange?: (recipeId: string, rating: number | null) => void
   isSelected?: boolean
   showActions?: boolean
 }
@@ -24,6 +26,7 @@ export function RecipeCard({
   onEdit,
   onSelect,
   onChefMode,
+  onRatingChange,
   isSelected = false,
   showActions = true,
 }: RecipeCardProps) {
@@ -82,6 +85,19 @@ export function RecipeCard({
             <Badge variant="secondary" className="text-xs px-2 py-0.5 h-5">
               🍲 Slow Cooker
             </Badge>
+          )}
+        </div>
+        <div className="flex items-center justify-between mt-1.5">
+          <StarRating
+            rating={recipe.rating}
+            onRatingChange={onRatingChange ? (rating) => onRatingChange(recipe.id, rating) : undefined}
+            readonly={!onRatingChange}
+            size="sm"
+          />
+          {recipe.times_planned > 0 && (
+            <span className="text-xs text-muted-foreground">
+              Planned {recipe.times_planned}x
+            </span>
           )}
         </div>
         {onChefMode && (

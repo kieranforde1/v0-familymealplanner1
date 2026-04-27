@@ -118,6 +118,61 @@ export function useRecipes() {
     }
   }
 
+  const updateRating = async (recipeId: string, rating: number | null) => {
+    try {
+      // Optimistic update
+      mutate(
+        recipes.map((r) => (r.id === recipeId ? { ...r, rating } : r)),
+        false,
+      )
+
+      const response = await fetch(`/api/recipes/${recipeId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rating }),
+      })
+
+      if (!response.ok) {
+        throw new Error("Failed to update rating")
+      }
+
+      return await response.json()
+    } catch (err) {
+      console.error("[v0] Error updating rating:", err)
+      mutate()
+      throw new Error("Failed to update rating")
+    }
+  }
+
+  const incrementTimesPlanned = async (recipeId: string) => {
+    try {
+      const recipe = recipes.find((r) => r.id === recipeId)
+      const newTimesPlanned = (recipe?.times_planned || 0) + 1
+
+      // Optimistic update
+      mutate(
+        recipes.map((r) => (r.id === recipeId ? { ...r, times_planned: newTimesPlanned } : r)),
+        false,
+      )
+
+      const response = await fetch(`/api/recipes/${recipeId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ times_planned: newTimesPlanned }),
+      })
+
+      if (!response.ok) {
+        throw new Error("Failed to update times planned")
+      }
+
+      return await response.json()
+    } catch (err) {
+      console.error("[v0] Error updating times planned:", err)
+      mutate()
+      throw new Error("Failed to update times planned")
+    }
+  }
+
   return {
     recipes,
     loading: isLoading,
@@ -125,6 +180,8 @@ export function useRecipes() {
     addRecipe,
     updateRecipe,
     deleteRecipe,
+    updateRating,
+    incrementTimesPlanned,
     refetch: () => mutate(),
   }
 }

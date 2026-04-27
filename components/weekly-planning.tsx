@@ -25,7 +25,7 @@ const formatDate = (date: Date) => {
 }
 
 export function WeeklyPlanning() {
-  const { recipes, loading: recipesLoading } = useRecipes()
+  const { recipes, loading: recipesLoading, incrementTimesPlanned } = useRecipes()
   const {
     shoppingLists,
     loading: shoppingListsLoading,
@@ -88,6 +88,14 @@ export function WeeklyPlanning() {
         await addRecipeToList(newList.id, recipe.id)
       } else {
         await addRecipeToList(selectedGroup.id, recipe.id)
+      }
+
+      // Increment the times_planned counter for tracking popularity
+      try {
+        await incrementTimesPlanned(recipe.id)
+      } catch (err) {
+        // Don't fail the whole operation if this fails
+        console.error("[v0] Failed to increment times planned:", err)
       }
 
       if (isMobile) {
@@ -491,7 +499,7 @@ export function WeeklyPlanning() {
                           return (
                             <div key={recipeWithUseBy.recipe.id} className="border rounded-lg p-3 space-y-3">
                               <div className="flex items-start gap-3">
-                                <span className="text-2xl">{recipeWithUseBy.recipe.emoji || "🍽️"}</span>
+                                <span className="text-2xl">{recipeWithUseBy.recipe.image || "🍽️"}</span>
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-start justify-between gap-2">
                                     <h4 className="font-medium break-words">{recipeWithUseBy.recipe.name}</h4>
@@ -508,23 +516,47 @@ export function WeeklyPlanning() {
                                     <Badge variant="outline" className="text-xs">
                                       {recipeWithUseBy.recipe.cooking_time}m
                                     </Badge>
-                                    <Popover
-                                      open={openDatePickerId === recipeWithUseBy.recipe.id}
-                                      onOpenChange={(open) =>
-                                        setOpenDatePickerId(open ? recipeWithUseBy.recipe.id : null)
-                                      }
-                                    >
-                                      <PopoverTrigger asChild>
-                                        <Button variant="outline" size="sm" className="h-6 text-xs bg-transparent">
+                                    {/* Mobile: Use native date input directly for better iOS/Chrome support */}
+                                    {isMobile ? (
+                                      <div className="relative">
+                                        <input
+                                          type="date"
+                                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                          value={
+                                            recipeWithUseBy.use_by_date
+                                              ? new Date(recipeWithUseBy.use_by_date).toISOString().split("T")[0]
+                                              : ""
+                                          }
+                                          onChange={(e) => {
+                                            if (e.target.value) {
+                                              handleDateChange(recipeWithUseBy.recipe.id, new Date(e.target.value + "T12:00:00"))
+                                            }
+                                          }}
+                                        />
+                                        <Button variant="outline" size="sm" className="h-6 text-xs bg-transparent pointer-events-none">
                                           📅{" "}
                                           {recipeWithUseBy.use_by_date
                                             ? formatDate(new Date(recipeWithUseBy.use_by_date))
                                             : "Set date"}
                                         </Button>
-                                      </PopoverTrigger>
-                                      <PopoverContent className="w-auto p-0" align="start">
-                                        {/* Desktop calendar */}
-                                        <div className="hidden md:block">
+                                      </div>
+                                    ) : (
+                                      /* Desktop: Use Popover with Calendar */
+                                      <Popover
+                                        open={openDatePickerId === recipeWithUseBy.recipe.id}
+                                        onOpenChange={(open) =>
+                                          setOpenDatePickerId(open ? recipeWithUseBy.recipe.id : null)
+                                        }
+                                      >
+                                        <PopoverTrigger asChild>
+                                          <Button variant="outline" size="sm" className="h-6 text-xs bg-transparent">
+                                            📅{" "}
+                                            {recipeWithUseBy.use_by_date
+                                              ? formatDate(new Date(recipeWithUseBy.use_by_date))
+                                              : "Set date"}
+                                          </Button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-auto p-0" align="start">
                                           <Calendar
                                             mode="single"
                                             selected={
@@ -535,27 +567,9 @@ export function WeeklyPlanning() {
                                             onSelect={(date) => handleDateChange(recipeWithUseBy.recipe.id, date)}
                                             initialFocus
                                           />
-                                        </div>
-                                        {/* Mobile native date input */}
-                                        <div className="md:hidden p-4">
-                                          <label className="block text-sm font-medium mb-2">Select date</label>
-                                          <input
-                                            type="date"
-                                            className="w-full p-3 text-base border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-primary"
-                                            value={
-                                              recipeWithUseBy.use_by_date
-                                                ? new Date(recipeWithUseBy.use_by_date).toISOString().split("T")[0]
-                                                : ""
-                                            }
-                                            onChange={(e) => {
-                                              if (e.target.value) {
-                                                handleDateChange(recipeWithUseBy.recipe.id, new Date(e.target.value))
-                                              }
-                                            }}
-                                          />
-                                        </div>
-                                      </PopoverContent>
-                                    </Popover>
+                                        </PopoverContent>
+                                      </Popover>
+                                    )}
                                   </div>
                                 </div>
                               </div>

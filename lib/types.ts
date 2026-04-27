@@ -8,6 +8,8 @@ export interface Recipe {
   user_id: string
   ingredients: Ingredient[]
   instructions: Instruction[]
+  rating: number | null
+  times_planned: number
 }
 
 export interface Ingredient {
