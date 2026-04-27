@@ -2,6 +2,7 @@
 
 import type { PantryItem } from "@/lib/types"
 import useSWR from "swr"
+import { pantryItemMatchesIngredient, normalizeIngredient, findDuplicateIngredients } from "@/lib/utils/ingredient-matcher"
 
 const REVALIDATE_INTERVAL = 60 * 60 * 1000 // 1 hour in milliseconds
 
@@ -97,7 +98,19 @@ export function usePantry() {
   }
 
   const isPantryItem = (item: string): boolean => {
-    return pantryItems.some((pantryItem) => pantryItem.item.toLowerCase() === item.toLowerCase())
+    // Use fuzzy matching to detect similar ingredients
+    return pantryItems.some((pantryItem) => pantryItemMatchesIngredient(pantryItem.item, item))
+  }
+
+  // Find potential duplicate pantry items
+  const getDuplicatePantryItems = (): Map<string, string[]> => {
+    const items = pantryItems.map((p) => p.item)
+    return findDuplicateIngredients(items)
+  }
+
+  // Get normalized version of pantry item name
+  const getNormalizedName = (item: string): string => {
+    return normalizeIngredient(item)
   }
 
   return {
@@ -108,6 +121,8 @@ export function usePantry() {
     removePantryItem,
     togglePantryItemChecked,
     isPantryItem,
+    getDuplicatePantryItems,
+    getNormalizedName,
     refetch: () => mutate(),
   }
 }
