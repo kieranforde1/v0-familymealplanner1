@@ -1,0 +1,44 @@
+export interface Recipe {
+  id: string
+  name: string
+  cooking_time: number
+  image: string
+  created_at: string
+  updated_at: string
+  user_id: string
+  ingredients: Ingredient[]
+  instructions: Instruction[]
+}
+
+export interface Ingredient {
+  id: string
+  recipe_id: string
+  item: string
+  amount: string
+  category: "fruit & veg" | "meat" | "dairy" | "cupboard" | "bread" | "freezer"
+  created_at: string
+}
+
+export interface Instruction {
+  id: string
+  recipe_id: string
+  step_number: number
+  instruction: string
+  created_at: string
+}
+
+export interface PantryItem {
+  id: string
+  item: string
+  user_id: string
+  created_at: string
+  checked?: boolean
+}
+
+export interface ShoppingListItem {
+  item: string
+  amount: string
+  category: string
+  recipes: string[]
+  inCart?: boolean
+}

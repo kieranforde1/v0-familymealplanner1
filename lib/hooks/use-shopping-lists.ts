@@ -1,0 +1,331 @@
+"use client"
+
+import { useCallback } from "react"
+import { useRecipes } from "@/lib/hooks/use-recipes"
+import type { Recipe } from "@/lib/types"
+import useSWR from "swr"
+
+const REVALIDATE_INTERVAL = 60 * 60 * 1000 // 1 hour in milliseconds
+
+export interface RecipeWithUseBy {
+  recipe: Recipe
+  useByDate?: string
+}
+
+export interface ShoppingList {
+  id: string
+  name: string
+  recipes: RecipeWithUseBy[]
+  shopped: boolean
+  created_at: string
+}
+
+async function fetchShoppingLists(recipes: Recipe[]): Promise<ShoppingList[]> {
+  const response = await fetch("/api/shopping-lists")
+  if (!response.ok) {
+    throw new Error("Failed to load shopping lists")
+  }
+  const { data: lists } = await response.json()
+
+  // Map the data to include full recipe objects
+  return (lists || []).map((list: any) => ({
+    id: list.id,
+    name: list.name,
+    shopped: list.shopped,
+    created_at: list.created_at,
+    recipes: (list.shopping_list_recipes || [])
+      .map((slr: { recipe_id: string; use_by_date: string | null }) => {
+        const recipe = recipes.find((r) => r.id === slr.recipe_id)
+        if (!recipe) return null
+        return {
+          recipe,
+          useByDate: slr.use_by_date || undefined,
+        }
+      })
+      .filter((r): r is RecipeWithUseBy => r !== null),
+  }))
+}
+
+export function useShoppingLists() {
+  const { recipes } = useRecipes()
+
+  const {
+    data: shoppingLists = [],
+    error,
+    isLoading,
+    mutate,
+  } = useSWR<ShoppingList[]>(
+    recipes.length > 0 ? ["shopping-lists", recipes] : null,
+    () => fetchShoppingLists(recipes),
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: true,
+      refreshInterval: REVALIDATE_INTERVAL,
+    },
+  )
+
+  const createShoppingList = useCallback(
+    async (name = "New Group") => {
+      try {
+        const response = await fetch("/api/shopping-lists", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name }),
+        })
+
+        if (!response.ok) {
+          throw new Error("Failed to create shopping list")
+        }
+
+        const { data: newList } = await response.json()
+
+        const newShoppingList: ShoppingList = {
+          id: newList.id,
+          name: newList.name,
+          shopped: newList.shopped,
+          created_at: newList.created_at,
+          recipes: [],
+        }
+
+        // Optimistic update
+        mutate([newShoppingList, ...shoppingLists], false)
+
+        return newShoppingList
+      } catch (err) {
+        console.error("[v0] Error creating shopping list:", err)
+        throw new Error("Failed to create shopping list")
+      }
+    },
+    [shoppingLists, mutate],
+  )
+
+  const renameShoppingList = useCallback(
+    async (listId: string, newName: string) => {
+      try {
+        const response = await fetch(`/api/shopping-lists/${listId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: newName }),
+        })
+
+        if (!response.ok) {
+          throw new Error("Failed to rename shopping list")
+        }
+
+        // Optimistic update
+        mutate(
+          shoppingLists.map((list) => (list.id === listId ? { ...list, name: newName } : list)),
+          false,
+        )
+      } catch (err) {
+        console.error("[v0] Error renaming shopping list:", err)
+        throw new Error("Failed to rename shopping list")
+      }
+    },
+    [shoppingLists, mutate],
+  )
+
+  const addRecipeToList = useCallback(
+    async (listId: string, recipeId: string, useByDate?: string) => {
+      const recipe = recipes.find((r) => r.id === recipeId)
+      if (!recipe) {
+        console.error("[v0] Recipe not found:", recipeId)
+        return
+      }
+
+      try {
+        const response = await fetch(`/api/shopping-lists/${listId}/recipes`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ recipe_id: recipeId, use_by_date: useByDate }),
+        })
+
+        if (!response.ok) {
+          const { error } = await response.json()
+          if (error === "Recipe already in list") {
+            console.log("[v0] Recipe already in list")
+            return
+          }
+          throw new Error("Failed to add recipe to list")
+        }
+
+        // Optimistic update
+        mutate(
+          shoppingLists.map((list) =>
+            list.id === listId
+              ? {
+                  ...list,
+                  recipes: [...list.recipes, { recipe, useByDate }],
+                }
+              : list,
+          ),
+          false,
+        )
+      } catch (err) {
+        console.error("[v0] Error adding recipe to list:", err)
+        throw new Error("Failed to add recipe to list")
+      }
+    },
+    [recipes, shoppingLists, mutate],
+  )
+
+  const removeRecipeFromList = useCallback(
+    async (listId: string, recipeId: string) => {
+      try {
+        // Optimistic update
+        mutate(
+          shoppingLists.map((list) =>
+            list.id === listId
+              ? {
+                  ...list,
+                  recipes: list.recipes.filter((r) => r.recipe.id !== recipeId),
+                }
+              : list,
+          ),
+          false,
+        )
+
+        const response = await fetch(`/api/shopping-lists/${listId}/recipes/${recipeId}`, {
+          method: "DELETE",
+        })
+
+        if (!response.ok) {
+          throw new Error("Failed to remove recipe from list")
+        }
+
+        // Revalidate to ensure consistency
+        mutate()
+      } catch (err) {
+        console.error("[v0] Error removing recipe from list:", err)
+        // Revert optimistic update on error
+        mutate()
+        throw new Error("Failed to remove recipe from list")
+      }
+    },
+    [shoppingLists, mutate],
+  )
+
+  const updateRecipeUseByDate = useCallback(
+    async (listId: string, recipeId: string, useByDate: string) => {
+      try {
+        const response = await fetch(`/api/shopping-lists/${listId}/recipes/${recipeId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ use_by_date: useByDate }),
+        })
+
+        if (!response.ok) {
+          throw new Error("Failed to update use by date")
+        }
+
+        // Optimistic update
+        mutate(
+          shoppingLists.map((list) =>
+            list.id === listId
+              ? {
+                  ...list,
+                  recipes: list.recipes.map((r) => (r.recipe.id === recipeId ? { ...r, useByDate } : r)),
+                }
+              : list,
+          ),
+          false,
+        )
+      } catch (err) {
+        console.error("[v0] Error updating use by date:", err)
+        throw new Error("Failed to update use by date")
+      }
+    },
+    [shoppingLists, mutate],
+  )
+
+  const markListAsShopped = useCallback(
+    async (listId: string) => {
+      try {
+        const response = await fetch(`/api/shopping-lists/${listId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ shopped: true }),
+        })
+
+        if (!response.ok) {
+          throw new Error("Failed to mark list as shopped")
+        }
+
+        // Optimistic update
+        mutate(
+          shoppingLists.map((list) => (list.id === listId ? { ...list, shopped: true } : list)),
+          false,
+        )
+      } catch (err) {
+        console.error("[v0] Error marking list as shopped:", err)
+        throw new Error("Failed to mark list as shopped")
+      }
+    },
+    [shoppingLists, mutate],
+  )
+
+  const deleteShoppingList = useCallback(
+    async (listId: string) => {
+      try {
+        // Optimistic update
+        mutate(
+          shoppingLists.filter((list) => list.id !== listId),
+          false,
+        )
+
+        const response = await fetch(`/api/shopping-lists/${listId}`, {
+          method: "DELETE",
+        })
+
+        if (!response.ok) {
+          throw new Error("Failed to delete shopping list")
+        }
+
+        // Revalidate to ensure consistency
+        mutate()
+      } catch (err) {
+        console.error("[v0] Error deleting shopping list:", err)
+        // Revert optimistic update on error
+        mutate()
+        throw new Error("Failed to delete shopping list")
+      }
+    },
+    [shoppingLists, mutate],
+  )
+
+  const clearAllShoppingLists = useCallback(async () => {
+    try {
+      // Optimistic update
+      mutate([], false)
+
+      const response = await fetch("/api/shopping-lists", {
+        method: "DELETE",
+      })
+
+      if (!response.ok) {
+        throw new Error("Failed to clear shopping lists")
+      }
+
+      // Revalidate to ensure consistency
+      mutate()
+    } catch (err) {
+      console.error("[v0] Error clearing shopping lists:", err)
+      // Revert optimistic update on error
+      mutate()
+      throw new Error("Failed to clear shopping lists")
+    }
+  }, [mutate])
+
+  return {
+    shoppingLists,
+    loading: isLoading,
+    createShoppingList,
+    renameShoppingList,
+    addRecipeToList,
+    removeRecipeFromList,
+    updateRecipeUseByDate,
+    markListAsShopped,
+    deleteShoppingList,
+    clearAllShoppingLists,
+  }
+}

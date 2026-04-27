@@ -1,0 +1,87 @@
+import { supabaseAdmin } from "@/lib/supabase/server"
+import { NextResponse } from "next/server"
+
+export async function PUT(req: Request, { params }: { params: { id: string } }) {
+  try {
+    const body = await req.json()
+    const { name, cooking_time, image, ingredients, instructions } = body
+    const recipeId = params.id
+
+    // Update recipe
+    const { error: recipeError } = await supabaseAdmin
+      .from("recipes")
+      .update({
+        name,
+        cooking_time,
+        image,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", recipeId)
+
+    if (recipeError) throw recipeError
+
+    // Delete existing ingredients and instructions
+    await supabaseAdmin.from("ingredients").delete().eq("recipe_id", recipeId)
+    await supabaseAdmin.from("instructions").delete().eq("recipe_id", recipeId)
+
+    // Insert new ingredients
+    if (ingredients && ingredients.length > 0) {
+      const { error: ingredientsError } = await supabaseAdmin.from("ingredients").insert(
+        ingredients.map((ing: any) => ({
+          recipe_id: recipeId,
+          item: ing.item,
+          amount: ing.amount,
+          category: ing.category,
+        })),
+      )
+
+      if (ingredientsError) throw ingredientsError
+    }
+
+    // Insert new instructions
+    if (instructions && instructions.length > 0) {
+      const { error: instructionsError } = await supabaseAdmin.from("instructions").insert(
+        instructions.map((inst: string, index: number) => ({
+          recipe_id: recipeId,
+          step_number: index + 1,
+          instruction: inst,
+        })),
+      )
+
+      if (instructionsError) throw instructionsError
+    }
+
+    // Fetch the updated recipe with nested data
+    const { data: updatedRecipe } = await supabaseAdmin
+      .from("recipes")
+      .select(
+        `
+        *,
+        ingredients (*),
+        instructions (*)
+      `,
+      )
+      .eq("id", recipeId)
+      .single()
+
+    return NextResponse.json({ data: updatedRecipe })
+  } catch (error) {
+    console.error("[v0] Error updating recipe:", error)
+    return NextResponse.json({ error: "Failed to update recipe" }, { status: 500 })
+  }
+}
+
+export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+  try {
+    const recipeId = params.id
+
+    const { error } = await supabaseAdmin.from("recipes").delete().eq("id", recipeId)
+
+    if (error) throw error
+
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error("[v0] Error deleting recipe:", error)
+    return NextResponse.json({ error: "Failed to delete recipe" }, { status: 500 })
+  }
+}

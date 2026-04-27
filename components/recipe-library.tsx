@@ -1,0 +1,252 @@
+"use client"
+
+import { useState } from "react"
+import { useRecipes } from "@/lib/hooks/use-recipes"
+import { RecipeCard } from "@/components/recipe-card"
+import { AddRecipeDialog } from "@/components/add-recipe-dialog"
+import { ImportRecipeDialog } from "@/components/import-recipe-dialog"
+import { EditRecipeDialog } from "@/components/edit-recipe-dialog"
+import { CookingView } from "@/components/cooking-view"
+import { LoadingSpinner } from "@/components/loading-spinner"
+import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import type { Recipe } from "@/lib/types"
+
+export function RecipeLibrary() {
+  const { recipes, loading, error, addRecipe, updateRecipe, deleteRecipe } = useRecipes()
+  const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null)
+  const [viewingRecipe, setViewingRecipe] = useState<Recipe | null>(null)
+
+  const [searchQuery, setSearchQuery] = useState("")
+  const [cookingTimeFilter, setCookingTimeFilter] = useState<string>("all")
+  const [proteinFilter, setProteinFilter] = useState<string>("all")
+  const [dietaryFilter, setDietaryFilter] = useState<string>("all")
+  const [ingredientCountFilter, setIngredientCountFilter] = useState<string>("all")
+
+  const handleCloseEdit = () => {
+    setEditingRecipe(null)
+  }
+
+  const handleCloseView = () => {
+    setViewingRecipe(null)
+  }
+
+  const filteredRecipes = recipes.filter((recipe) => {
+    // Text search filter
+    const matchesSearch =
+      recipe.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      recipe.ingredients.some((ing) => ing.item.toLowerCase().includes(searchQuery.toLowerCase()))
+
+    // Cooking time filter
+    const matchesCookingTime =
+      cookingTimeFilter === "all" ||
+      (cookingTimeFilter === "quick" && recipe.cooking_time < 20) ||
+      (cookingTimeFilter === "medium" && recipe.cooking_time >= 20 && recipe.cooking_time <= 45) ||
+      (cookingTimeFilter === "long" && recipe.cooking_time > 45)
+
+    // Protein filter
+    const meatIngredients = recipe.ingredients.filter((ing) => ing.category === "meat")
+    const hasProtein = meatIngredients.length > 0
+    const proteinType = meatIngredients.length > 0 ? meatIngredients[0].item.toLowerCase() : ""
+
+    const matchesProtein =
+      proteinFilter === "all" ||
+      (proteinFilter === "chicken" && proteinType.includes("chicken")) ||
+      (proteinFilter === "beef" && (proteinType.includes("beef") || proteinType.includes("steak"))) ||
+      (proteinFilter === "pork" &&
+        (proteinType.includes("pork") || proteinType.includes("bacon") || proteinType.includes("ham"))) ||
+      (proteinFilter === "fish" &&
+        (proteinType.includes("fish") || proteinType.includes("salmon") || proteinType.includes("tuna"))) ||
+      (proteinFilter === "vegetarian" && !hasProtein)
+
+    // Dietary filter
+    const hasDairy = recipe.ingredients.some((ing) => ing.category === "dairy")
+    const matchesDietary =
+      dietaryFilter === "all" ||
+      (dietaryFilter === "vegetarian" && !hasProtein) ||
+      (dietaryFilter === "dairy-free" && !hasDairy) ||
+      (dietaryFilter === "contains-dairy" && hasDairy)
+
+    // Ingredient count filter
+    const ingredientCount = recipe.ingredients.length
+    const matchesIngredientCount =
+      ingredientCountFilter === "all" ||
+      (ingredientCountFilter === "few" && ingredientCount <= 5) ||
+      (ingredientCountFilter === "moderate" && ingredientCount > 5 && ingredientCount <= 10) ||
+      (ingredientCountFilter === "many" && ingredientCount > 10)
+
+    return matchesSearch && matchesCookingTime && matchesProtein && matchesDietary && matchesIngredientCount
+  })
+
+  if (loading) return <LoadingSpinner />
+  if (error) return <div className="text-center text-red-500">Error: {error}</div>
+
+  if (viewingRecipe) {
+    return <CookingView recipe={viewingRecipe} onClose={handleCloseView} />
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold">Recipe Library</h2>
+        <div className="flex gap-2">
+          <ImportRecipeDialog onAddRecipe={addRecipe} />
+          <AddRecipeDialog onAddRecipe={addRecipe} />
+        </div>
+      </div>
+
+      <div className="space-y-3 p-3 border rounded-lg bg-muted/30">
+        <div className="relative">
+          <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">🔍</span>
+          <Input
+            placeholder="Search recipes or ingredients..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Cooking Time</label>
+            <select
+              value={cookingTimeFilter}
+              onChange={(e) => setCookingTimeFilter(e.target.value)}
+              className="w-full p-2 text-sm border rounded-md bg-background"
+            >
+              <option value="all">All times</option>
+              <option value="quick">Quick (&lt;20 min)</option>
+              <option value="medium">Medium (20-45 min)</option>
+              <option value="long">Long (&gt;45 min)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Main Protein</label>
+            <select
+              value={proteinFilter}
+              onChange={(e) => setProteinFilter(e.target.value)}
+              className="w-full p-2 text-sm border rounded-md bg-background"
+            >
+              <option value="all">All proteins</option>
+              <option value="chicken">Chicken</option>
+              <option value="beef">Beef</option>
+              <option value="pork">Pork</option>
+              <option value="fish">Fish</option>
+              <option value="vegetarian">Vegetarian</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Dietary</label>
+            <select
+              value={dietaryFilter}
+              onChange={(e) => setDietaryFilter(e.target.value)}
+              className="w-full p-2 text-sm border rounded-md bg-background"
+            >
+              <option value="all">All dietary</option>
+              <option value="vegetarian">Vegetarian</option>
+              <option value="dairy-free">Dairy-free</option>
+              <option value="contains-dairy">Contains dairy</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Complexity</label>
+            <select
+              value={ingredientCountFilter}
+              onChange={(e) => setIngredientCountFilter(e.target.value)}
+              className="w-full p-2 text-sm border rounded-md bg-background"
+            >
+              <option value="all">All recipes</option>
+              <option value="few">Simple (≤5 ingredients)</option>
+              <option value="moderate">Moderate (6-10 ingredients)</option>
+              <option value="many">Complex (&gt;10 ingredients)</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div className="text-xs text-muted-foreground">
+            Showing {filteredRecipes.length} of {recipes.length} recipes
+          </div>
+          {(cookingTimeFilter !== "all" ||
+            proteinFilter !== "all" ||
+            dietaryFilter !== "all" ||
+            ingredientCountFilter !== "all" ||
+            searchQuery !== "") && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchQuery("")
+                setCookingTimeFilter("all")
+                setProteinFilter("all")
+                setDietaryFilter("all")
+                setIngredientCountFilter("all")
+              }}
+              className="text-xs h-8"
+            >
+              Clear All Filters
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {filteredRecipes.length === 0 ? (
+        <div className="text-center py-8">
+          {recipes.length === 0 ? (
+            <>
+              <p className="text-muted-foreground mb-4">No recipes yet. Add your first recipe to get started!</p>
+              <p className="text-sm text-muted-foreground mb-6">
+                You can manually add recipes or import them from text or JSON format.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-muted-foreground mb-4">No recipes match your filters.</p>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSearchQuery("")
+                  setCookingTimeFilter("all")
+                  setProteinFilter("all")
+                  setDietaryFilter("all")
+                  setIngredientCountFilter("all")
+                }}
+              >
+                Clear All Filters
+              </Button>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {filteredRecipes.map((recipe) => (
+            <RecipeCard
+              key={recipe.id}
+              recipe={recipe}
+              onDelete={deleteRecipe}
+              onEdit={setEditingRecipe}
+              onSelect={setViewingRecipe}
+              showActions={true}
+            />
+          ))}
+        </div>
+      )}
+
+      {editingRecipe && (
+        <EditRecipeDialog
+          recipe={editingRecipe}
+          onUpdateRecipe={updateRecipe}
+          open={true}
+          onOpenChange={(open) => {
+            if (!open) {
+              handleCloseEdit()
+            }
+          }}
+        />
+      )}
+    </div>
+  )
+}

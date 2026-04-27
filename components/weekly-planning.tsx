@@ -1,0 +1,587 @@
+"use client"
+import { useState, useEffect } from "react"
+import { useRecipes } from "@/lib/hooks/use-recipes"
+import { useShoppingLists } from "@/lib/hooks/use-shopping-lists"
+import { LoadingSpinner } from "@/components/loading-spinner"
+import { CookingView } from "@/components/cooking-view"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Calendar } from "@/components/ui/calendar"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Input } from "@/components/ui/input"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { ChefHat } from "@/components/ui/icons"
+import { cn } from "@/lib/utils"
+import type { Recipe } from "@/lib/types"
+
+const formatDate = (date: Date) => {
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  })
+}
+
+export function WeeklyPlanning() {
+  const { recipes, loading: recipesLoading } = useRecipes()
+  const {
+    shoppingLists,
+    loading: shoppingListsLoading,
+    createShoppingList,
+    renameShoppingList,
+    addRecipeToList,
+    removeRecipeFromList,
+    updateRecipeUseByDate,
+    deleteShoppingList,
+    clearAllShoppingLists,
+  } = useShoppingLists()
+
+  const [cookingRecipe, setCookingRecipe] = useState<Recipe | null>(null)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null)
+  const [newGroupName, setNewGroupName] = useState("")
+  const [isCreatingGroup, setIsCreatingGroup] = useState(false)
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null)
+  const [editingGroupName, setEditingGroupName] = useState("")
+
+  const [cookingTimeFilter, setCookingTimeFilter] = useState<string>("all")
+  const [proteinFilter, setProteinFilter] = useState<string>("all")
+
+  const [openDatePickerId, setOpenDatePickerId] = useState<string | null>(null)
+
+  const [isMobile, setIsMobile] = useState(false)
+
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 768)
+    checkMobile()
+    window.addEventListener("resize", checkMobile)
+    return () => window.removeEventListener("resize", checkMobile)
+  }, [])
+
+  const loading = recipesLoading || shoppingListsLoading
+
+  const activeShoppingLists = shoppingLists.filter((list) => !list.shopped)
+  const selectedGroup = selectedGroupId
+    ? shoppingLists.find((list) => list.id === selectedGroupId)
+    : activeShoppingLists[0] || null
+
+  useEffect(() => {
+    if (!selectedGroupId && activeShoppingLists.length > 0) {
+      setSelectedGroupId(activeShoppingLists[0].id)
+    }
+  }, [selectedGroupId, activeShoppingLists])
+
+  const handleAddRecipe = async (recipe: Recipe) => {
+    try {
+      if (!selectedGroup) {
+        const newList = await createShoppingList("Group A")
+
+        if (!newList?.id) {
+          console.error("[v0] Failed to create new shopping list")
+          return
+        }
+
+        setSelectedGroupId(newList.id)
+        await addRecipeToList(newList.id, recipe.id)
+      } else {
+        await addRecipeToList(selectedGroup.id, recipe.id)
+      }
+
+      if (isMobile) {
+        setSidebarOpen(false)
+      }
+    } catch (error) {
+      console.error("[v0] Failed to add recipe to shopping list:", error)
+    }
+  }
+
+  const handleRenameGroup = async (groupId: string) => {
+    if (!editingGroupName.trim()) return
+
+    try {
+      await renameShoppingList(groupId, editingGroupName.trim())
+      setEditingGroupId(null)
+      setEditingGroupName("")
+    } catch (error) {
+      console.error("Failed to rename group:", error)
+    }
+  }
+
+  const handleRemoveRecipe = async (recipeId: string) => {
+    if (!selectedGroup) return
+
+    try {
+      await removeRecipeFromList(selectedGroup.id, recipeId)
+    } catch (error) {
+      console.error("Failed to remove recipe from shopping list:", error)
+    }
+  }
+
+  const handleDateChange = async (recipeId: string, date: Date | undefined) => {
+    if (!selectedGroup || !date) return
+
+    try {
+      await updateRecipeUseByDate(selectedGroup.id, recipeId, date.toISOString())
+      setOpenDatePickerId(null)
+    } catch (error) {
+      console.error("Failed to update use by date:", error)
+    }
+  }
+
+  const handleDeleteGroup = async (groupId: string) => {
+    try {
+      await deleteShoppingList(groupId)
+      if (selectedGroupId === groupId) {
+        const remainingGroups = activeShoppingLists.filter((list) => list.id !== groupId)
+        setSelectedGroupId(remainingGroups.length > 0 ? remainingGroups[0].id : null)
+      }
+    } catch (error) {
+      console.error("Failed to delete group:", error)
+    }
+  }
+
+  const handleCreateGroup = async () => {
+    if (!newGroupName.trim()) return
+
+    try {
+      setIsCreatingGroup(true)
+      const newList = await createShoppingList(newGroupName.trim())
+      if (newList?.id) {
+        setSelectedGroupId(newList.id)
+      }
+      setIsCreatingGroup(false)
+      setNewGroupName("")
+    } catch (error) {
+      console.error("Failed to create new group:", error)
+      setIsCreatingGroup(false)
+    }
+  }
+
+  const openCookingView = (recipe: Recipe) => {
+    setCookingRecipe(recipe)
+  }
+
+  const filteredRecipes = recipes.filter((recipe) => {
+    const matchesSearch =
+      recipe.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      recipe.ingredients.some((ing) => ing.item.toLowerCase().includes(searchQuery.toLowerCase()))
+
+    const matchesCookingTime =
+      cookingTimeFilter === "all" ||
+      (cookingTimeFilter === "quick" && recipe.cooking_time < 20) ||
+      (cookingTimeFilter === "medium" && recipe.cooking_time >= 20 && recipe.cooking_time <= 45) ||
+      (cookingTimeFilter === "long" && recipe.cooking_time > 45)
+
+    const meatIngredients = recipe.ingredients.filter((ing) => ing.category === "meat")
+    const hasProtein = meatIngredients.length > 0
+    const proteinType = meatIngredients.length > 0 ? meatIngredients[0].item.toLowerCase() : ""
+
+    const matchesProtein =
+      proteinFilter === "all" ||
+      (proteinFilter === "chicken" && proteinType.includes("chicken")) ||
+      (proteinFilter === "beef" && (proteinType.includes("beef") || proteinType.includes("steak"))) ||
+      (proteinFilter === "pork" &&
+        (proteinType.includes("pork") || proteinType.includes("bacon") || proteinType.includes("ham"))) ||
+      (proteinFilter === "fish" &&
+        (proteinType.includes("fish") || proteinType.includes("salmon") || proteinType.includes("tuna"))) ||
+      (proteinFilter === "vegetarian" && !hasProtein)
+
+    return matchesSearch && matchesCookingTime && matchesProtein
+  })
+
+  const selectedRecipeIds = selectedGroup?.recipes.filter((r) => r.recipe && r.recipe.id).map((r) => r.recipe.id) || []
+
+  const selectedRecipes = selectedGroup?.recipes.filter((r) => r.recipe && r.recipe.id) || []
+
+  const totalCookingTime = selectedRecipes.reduce((total, recipeWithUseBy) => {
+    if (!recipeWithUseBy.recipe || typeof recipeWithUseBy.recipe.cooking_time !== "number") {
+      return total
+    }
+    return total + recipeWithUseBy.recipe.cooking_time
+  }, 0)
+
+  const isRecipeSelected = (recipeId: string) => selectedRecipeIds.includes(recipeId)
+
+  const RecipeLibrarySidebar = () => (
+    <div className="flex flex-col h-full">
+      <div className="p-3 border-b flex-shrink-0">
+        <div className="relative mb-4">
+          <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">🔍</span>
+          <Input
+            placeholder="Search recipes..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+
+        <div className="space-y-3">
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Cooking Time</label>
+            <select
+              value={cookingTimeFilter}
+              onChange={(e) => setCookingTimeFilter(e.target.value)}
+              className="w-full p-2 text-sm border rounded-md bg-background"
+            >
+              <option value="all">All times</option>
+              <option value="quick">Quick (&lt;20 min)</option>
+              <option value="medium">Medium (20-45 min)</option>
+              <option value="long">Long (&gt;45 min)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Main Protein</label>
+            <select
+              value={proteinFilter}
+              onChange={(e) => setProteinFilter(e.target.value)}
+              className="w-full p-2 text-sm border rounded-md bg-background"
+            >
+              <option value="all">All proteins</option>
+              <option value="chicken">Chicken</option>
+              <option value="beef">Beef</option>
+              <option value="pork">Pork</option>
+              <option value="fish">Fish</option>
+              <option value="vegetarian">Vegetarian</option>
+            </select>
+          </div>
+
+          {(cookingTimeFilter !== "all" || proteinFilter !== "all") && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setCookingTimeFilter("all")
+                setProteinFilter("all")
+              }}
+              className="w-full text-xs"
+            >
+              Clear Filters
+            </Button>
+          )}
+        </div>
+      </div>
+      <div className="p-3 space-y-2 overflow-y-auto flex-1">
+        <div className="text-xs text-muted-foreground mb-2">
+          {filteredRecipes.length} of {recipes.length} recipes
+        </div>
+        {filteredRecipes.map((recipe) => (
+          <div
+            key={recipe.id}
+            className={cn(
+              "p-3 rounded-lg border cursor-pointer transition-colors",
+              isRecipeSelected(recipe.id) ? "bg-primary/10 border-primary" : "hover:bg-muted",
+            )}
+            onClick={() => handleAddRecipe(recipe)}
+          >
+            <div className="flex items-start gap-2">
+              <div className="flex-1 min-w-0">
+                <h4 className="font-medium leading-snug break-words text-base">{recipe.name}</h4>
+                <div className="flex items-center gap-2 mt-1">
+                  <Badge variant="outline" className="text-xs">
+                    {recipe.cooking_time}m
+                  </Badge>
+                </div>
+              </div>
+              {isRecipeSelected(recipe.id) && (
+                <div className="text-primary flex-shrink-0">
+                  <span className="text-xl">✓</span>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+
+  if (cookingRecipe) {
+    return <CookingView recipe={cookingRecipe} onClose={() => setCookingRecipe(null)} />
+  }
+
+  if (loading) return <LoadingSpinner />
+
+  return (
+    <div className="flex">
+      {isMobile && (
+        <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+          <SheetContent side="left" className="w-full max-w-full p-0 flex flex-col">
+            <SheetHeader className="p-4 border-b flex-shrink-0">
+              <SheetTitle>Recipe Library</SheetTitle>
+            </SheetHeader>
+            <div className="flex-1 overflow-hidden">
+              <RecipeLibrarySidebar />
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
+
+      {!isMobile && sidebarOpen && (
+        <div className="w-80 border-r bg-background flex-shrink-0 h-[calc(100vh-120px)] flex flex-col">
+          <div className="p-3 border-b flex items-center justify-between flex-shrink-0">
+            <h3 className="font-semibold">Recipe Library</h3>
+            <Button variant="ghost" size="sm" onClick={() => setSidebarOpen(false)}>
+              <span className="text-lg">×</span>
+            </Button>
+          </div>
+          <div className="flex-1 min-h-0 overflow-auto">
+            <RecipeLibrarySidebar />
+          </div>
+        </div>
+      )}
+
+      <div className="flex-1 min-w-0">
+        <div className="p-4 space-y-6">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-4 flex-wrap">
+              <h2 className="text-2xl font-bold">Meal Planning</h2>
+              {!sidebarOpen && (
+                <Button variant="outline" size="sm" onClick={() => setSidebarOpen(true)}>
+                  <span className="mr-2">📋</span>
+                  <span className="hidden sm:inline">Recipe Library</span>
+                  <span className="sm:hidden">Recipes</span>
+                </Button>
+              )}
+            </div>
+            {activeShoppingLists.length > 0 && (
+              <Button variant="outline" size="sm" onClick={clearAllShoppingLists}>
+                <span className="hidden sm:inline">Clear All Groups</span>
+                <span className="sm:hidden">Clear All</span>
+              </Button>
+            )}
+          </div>
+
+          <Tabs value={selectedGroupId || "create"} onValueChange={setSelectedGroupId} className="w-full">
+            <div className="mb-4 overflow-x-auto">
+              <TabsList className="h-10 p-1 bg-muted rounded-lg inline-flex">
+                {activeShoppingLists.map((group) => (
+                  <TabsTrigger
+                    key={group.id}
+                    value={group.id}
+                    className="relative px-3 py-2 text-sm font-medium transition-all data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm rounded-md whitespace-nowrap"
+                  >
+                    {group.name}
+                    <Badge variant="secondary" className="ml-2 text-xs h-5 px-1.5">
+                      {group.recipes.length}
+                    </Badge>
+                  </TabsTrigger>
+                ))}
+                <TabsTrigger
+                  value="create"
+                  className="px-3 py-2 text-sm font-medium text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm rounded-md whitespace-nowrap"
+                >
+                  + New
+                </TabsTrigger>
+              </TabsList>
+            </div>
+
+            <TabsContent value="create" className="mt-0">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Create New Recipe Group</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Group name..."
+                      value={newGroupName}
+                      onChange={(e) => setNewGroupName(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && handleCreateGroup()}
+                      className="flex-1"
+                    />
+                    <Button onClick={handleCreateGroup} disabled={!newGroupName.trim() || isCreatingGroup}>
+                      <span className="mr-1">+</span>
+                      <span className="hidden sm:inline">Create Group</span>
+                      <span className="sm:hidden">Create</span>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            {activeShoppingLists.map((group) => (
+              <TabsContent key={group.id} value={group.id} className="mt-0">
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {editingGroupId === group.id ? (
+                          <div className="flex items-center gap-2">
+                            <Input
+                              value={editingGroupName}
+                              onChange={(e) => setEditingGroupName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") handleRenameGroup(group.id)
+                                if (e.key === "Escape") {
+                                  setEditingGroupId(null)
+                                  setEditingGroupName("")
+                                }
+                              }}
+                              className="h-8 w-32 sm:w-48 text-lg font-bold"
+                              autoFocus
+                            />
+                            <Button size="sm" onClick={() => handleRenameGroup(group.id)} className="h-8 w-8 p-0">
+                              ✓
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setEditingGroupId(null)
+                                setEditingGroupName("")
+                              }}
+                              className="h-8 w-8 p-0"
+                            >
+                              ×
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <CardTitle className="cursor-pointer hover:text-primary transition-colors text-base sm:text-xl">
+                              {group.name}
+                            </CardTitle>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEditingGroupId(group.id)
+                                setEditingGroupName(group.name)
+                              }}
+                              className="h-8 w-8 p-0 opacity-60 hover:opacity-100"
+                            >
+                              ✏️
+                            </Button>
+                          </div>
+                        )}
+                        {selectedRecipes.length > 0 && (
+                          <Badge variant="secondary" className="text-xs">
+                            {selectedRecipes.length} recipes • {totalCookingTime}m
+                          </Badge>
+                        )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDeleteGroup(group.id)}
+                        className="text-destructive hover:text-destructive text-xs"
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {selectedRecipes.length === 0 ? (
+                      <div className="text-center py-6">
+                        <p className="text-muted-foreground mb-4">No recipes in {group.name} yet.</p>
+                        <Button variant="outline" onClick={() => setSidebarOpen(true)}>
+                          <span className="mr-2">+</span>
+                          Add Recipes
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-4">
+                        {selectedRecipes.map((recipeWithUseBy) => {
+                          if (!recipeWithUseBy.recipe || !recipeWithUseBy.recipe.id) {
+                            return null
+                          }
+
+                          return (
+                            <div key={recipeWithUseBy.recipe.id} className="border rounded-lg p-3 space-y-3">
+                              <div className="flex items-start gap-3">
+                                <span className="text-2xl">{recipeWithUseBy.recipe.emoji || "🍽️"}</span>
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <h4 className="font-medium break-words">{recipeWithUseBy.recipe.name}</h4>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => handleRemoveRecipe(recipeWithUseBy.recipe.id)}
+                                      className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive flex-shrink-0"
+                                    >
+                                      ×
+                                    </Button>
+                                  </div>
+                                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                                    <Badge variant="outline" className="text-xs">
+                                      {recipeWithUseBy.recipe.cooking_time}m
+                                    </Badge>
+                                    <Popover
+                                      open={openDatePickerId === recipeWithUseBy.recipe.id}
+                                      onOpenChange={(open) =>
+                                        setOpenDatePickerId(open ? recipeWithUseBy.recipe.id : null)
+                                      }
+                                    >
+                                      <PopoverTrigger asChild>
+                                        <Button variant="outline" size="sm" className="h-6 text-xs bg-transparent">
+                                          📅{" "}
+                                          {recipeWithUseBy.use_by_date
+                                            ? formatDate(new Date(recipeWithUseBy.use_by_date))
+                                            : "Set date"}
+                                        </Button>
+                                      </PopoverTrigger>
+                                      <PopoverContent className="w-auto p-0" align="start">
+                                        {/* Desktop calendar */}
+                                        <div className="hidden md:block">
+                                          <Calendar
+                                            mode="single"
+                                            selected={
+                                              recipeWithUseBy.use_by_date
+                                                ? new Date(recipeWithUseBy.use_by_date)
+                                                : undefined
+                                            }
+                                            onSelect={(date) => handleDateChange(recipeWithUseBy.recipe.id, date)}
+                                            initialFocus
+                                          />
+                                        </div>
+                                        {/* Mobile native date input */}
+                                        <div className="md:hidden p-4">
+                                          <label className="block text-sm font-medium mb-2">Select date</label>
+                                          <input
+                                            type="date"
+                                            className="w-full p-3 text-base border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-primary"
+                                            value={
+                                              recipeWithUseBy.use_by_date
+                                                ? new Date(recipeWithUseBy.use_by_date).toISOString().split("T")[0]
+                                                : ""
+                                            }
+                                            onChange={(e) => {
+                                              if (e.target.value) {
+                                                handleDateChange(recipeWithUseBy.recipe.id, new Date(e.target.value))
+                                              }
+                                            }}
+                                          />
+                                        </div>
+                                      </PopoverContent>
+                                    </Popover>
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex gap-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="flex-1 text-xs bg-transparent"
+                                  onClick={() => openCookingView(recipeWithUseBy.recipe)}
+                                >
+                                  <ChefHat className="h-3 w-3 mr-1" />
+                                  Cook
+                                </Button>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            ))}
+          </Tabs>
+        </div>
+      </div>
+    </div>
+  )
+}
