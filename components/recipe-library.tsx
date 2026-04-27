@@ -1,7 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useMemo } from "react"
 import { useRecipes } from "@/lib/hooks/use-recipes"
+import { usePantry } from "@/lib/hooks/use-pantry"
 import { RecipeCard } from "@/components/recipe-card"
 import { AddRecipeDialog } from "@/components/add-recipe-dialog"
 import { ImportRecipeDialog } from "@/components/import-recipe-dialog"
@@ -10,10 +11,13 @@ import { CookingView } from "@/components/cooking-view"
 import { LoadingSpinner } from "@/components/loading-spinner"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import type { Recipe } from "@/lib/types"
+import { getRecipePantryMatch } from "@/lib/utils/ingredient-matcher"
 
 export function RecipeLibrary() {
-  const { recipes, loading, error, addRecipe, updateRecipe, deleteRecipe } = useRecipes()
+  const { recipes, loading, error, addRecipe, updateRecipe, deleteRecipe, updateRating } = useRecipes()
+  const { pantryItems, loading: pantryLoading } = usePantry()
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null)
   const [viewingRecipe, setViewingRecipe] = useState<Recipe | null>(null)
 
@@ -22,6 +26,19 @@ export function RecipeLibrary() {
   const [proteinFilter, setProteinFilter] = useState<string>("all")
   const [dietaryFilter, setDietaryFilter] = useState<string>("all")
   const [ingredientCountFilter, setIngredientCountFilter] = useState<string>("all")
+  const [ratingFilter, setRatingFilter] = useState<string>("all")
+  const [popularityFilter, setPopularityFilter] = useState<string>("all")
+  const [pantryFilter, setPantryFilter] = useState<string>("all")
+
+  // Calculate pantry match for each recipe
+  const recipesWithPantryMatch = useMemo(() => {
+    const pantryItemNames = pantryItems.map((p) => p.item)
+    return recipes.map((recipe) => {
+      const ingredientNames = recipe.ingredients.map((i) => i.item)
+      const match = getRecipePantryMatch(ingredientNames, pantryItemNames)
+      return { recipe, pantryMatch: match }
+    })
+  }, [recipes, pantryItems])
 
   const handleCloseEdit = () => {
     setEditingRecipe(null)
@@ -31,7 +48,7 @@ export function RecipeLibrary() {
     setViewingRecipe(null)
   }
 
-  const filteredRecipes = recipes.filter((recipe) => {
+  const filteredRecipes = recipesWithPantryMatch.filter(({ recipe, pantryMatch }) => {
     // Text search filter
     const matchesSearch =
       recipe.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -75,8 +92,31 @@ export function RecipeLibrary() {
       (ingredientCountFilter === "moderate" && ingredientCount > 5 && ingredientCount <= 10) ||
       (ingredientCountFilter === "many" && ingredientCount > 10)
 
-    return matchesSearch && matchesCookingTime && matchesProtein && matchesDietary && matchesIngredientCount
-  })
+    // Rating filter
+    const matchesRating =
+      ratingFilter === "all" ||
+      (ratingFilter === "5" && recipe.rating === 5) ||
+      (ratingFilter === "4+" && recipe.rating !== null && recipe.rating >= 4) ||
+      (ratingFilter === "3+" && recipe.rating !== null && recipe.rating >= 3) ||
+      (ratingFilter === "unrated" && recipe.rating === null)
+
+    // Popularity filter
+    const matchesPopularity =
+      popularityFilter === "all" ||
+      (popularityFilter === "popular" && recipe.times_planned >= 5) ||
+      (popularityFilter === "tried" && recipe.times_planned > 0) ||
+      (popularityFilter === "untried" && recipe.times_planned === 0)
+
+    // Pantry filter (What Can I Make?)
+    const matchesPantry =
+      pantryFilter === "all" ||
+      (pantryFilter === "ready" && pantryMatch.percentage === 100) ||
+      (pantryFilter === "almost" && pantryMatch.percentage >= 75) ||
+      (pantryFilter === "partial" && pantryMatch.percentage >= 50) ||
+      (pantryFilter === "few" && pantryMatch.percentage < 50)
+
+    return matchesSearch && matchesCookingTime && matchesProtein && matchesDietary && matchesIngredientCount && matchesRating && matchesPopularity && matchesPantry
+  }).map(({ recipe, pantryMatch }) => ({ recipe, pantryMatch }))
 
   if (loading) return <LoadingSpinner />
   if (error) return <div className="text-center text-red-500">Error: {error}</div>
@@ -106,7 +146,7 @@ export function RecipeLibrary() {
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Cooking Time</label>
             <select
@@ -164,6 +204,50 @@ export function RecipeLibrary() {
               <option value="many">Complex (&gt;10 ingredients)</option>
             </select>
           </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Rating</label>
+            <select
+              value={ratingFilter}
+              onChange={(e) => setRatingFilter(e.target.value)}
+              className="w-full p-2 text-sm border rounded-md bg-background"
+            >
+              <option value="all">All ratings</option>
+              <option value="5">5 stars only</option>
+              <option value="4+">4+ stars</option>
+              <option value="3+">3+ stars</option>
+              <option value="unrated">Unrated</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Popularity</label>
+            <select
+              value={popularityFilter}
+              onChange={(e) => setPopularityFilter(e.target.value)}
+              className="w-full p-2 text-sm border rounded-md bg-background"
+            >
+              <option value="all">All recipes</option>
+              <option value="popular">Popular (5+ times)</option>
+              <option value="tried">Tried before</option>
+              <option value="untried">Never tried</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">What Can I Make?</label>
+            <select
+              value={pantryFilter}
+              onChange={(e) => setPantryFilter(e.target.value)}
+              className="w-full p-2 text-sm border rounded-md bg-background"
+            >
+              <option value="all">All recipes</option>
+              <option value="ready">Ready to cook (100%)</option>
+              <option value="almost">Almost ready (75%+)</option>
+              <option value="partial">Partial match (50%+)</option>
+              <option value="few">Need most items</option>
+            </select>
+          </div>
         </div>
 
         <div className="flex items-center justify-between">
@@ -174,6 +258,9 @@ export function RecipeLibrary() {
             proteinFilter !== "all" ||
             dietaryFilter !== "all" ||
             ingredientCountFilter !== "all" ||
+            ratingFilter !== "all" ||
+            popularityFilter !== "all" ||
+            pantryFilter !== "all" ||
             searchQuery !== "") && (
             <Button
               variant="outline"
@@ -184,6 +271,9 @@ export function RecipeLibrary() {
                 setProteinFilter("all")
                 setDietaryFilter("all")
                 setIngredientCountFilter("all")
+                setRatingFilter("all")
+                setPopularityFilter("all")
+                setPantryFilter("all")
               }}
               className="text-xs h-8"
             >
@@ -213,6 +303,9 @@ export function RecipeLibrary() {
                   setProteinFilter("all")
                   setDietaryFilter("all")
                   setIngredientCountFilter("all")
+                  setRatingFilter("all")
+                  setPopularityFilter("all")
+                  setPantryFilter("all")
                 }}
               >
                 Clear All Filters
@@ -222,15 +315,44 @@ export function RecipeLibrary() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filteredRecipes.map((recipe) => (
-            <RecipeCard
-              key={recipe.id}
-              recipe={recipe}
-              onDelete={deleteRecipe}
-              onEdit={setEditingRecipe}
-              onSelect={setViewingRecipe}
-              showActions={true}
-            />
+          {filteredRecipes.map(({ recipe, pantryMatch }) => (
+            <div key={recipe.id} className="relative">
+              <RecipeCard
+                recipe={recipe}
+                onDelete={deleteRecipe}
+                onEdit={setEditingRecipe}
+                onSelect={setViewingRecipe}
+                onRatingChange={updateRating}
+                showActions={true}
+              />
+              {pantryItems.length > 0 && (
+                <div className="absolute top-2 right-2">
+                  <Badge
+                    variant={
+                      pantryMatch.percentage === 100
+                        ? "default"
+                        : pantryMatch.percentage >= 75
+                          ? "secondary"
+                          : "outline"
+                    }
+                    className={`text-xs ${
+                      pantryMatch.percentage === 100
+                        ? "bg-green-600 hover:bg-green-700"
+                        : pantryMatch.percentage >= 75
+                          ? "bg-amber-500 hover:bg-amber-600 text-white"
+                          : ""
+                    }`}
+                    title={
+                      pantryMatch.missingIngredients.length > 0
+                        ? `Missing: ${pantryMatch.missingIngredients.join(", ")}`
+                        : "All ingredients in pantry!"
+                    }
+                  >
+                    {pantryMatch.percentage}% ready
+                  </Badge>
+                </div>
+              )}
+            </div>
           ))}
         </div>
       )}

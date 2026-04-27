@@ -1,0 +1,222 @@
+/**
+ * Ingredient matching and normalization utilities
+ * Handles variations like "chicken breast" vs "chicken breasts" vs "boneless chicken breast"
+ */
+
+// Common ingredient aliases and variations
+const INGREDIENT_ALIASES: Record<string, string[]> = {
+  "chicken breast": ["chicken breasts", "boneless chicken breast", "boneless skinless chicken breast", "chicken breast fillet", "chicken breast fillets"],
+  "chicken thigh": ["chicken thighs", "boneless chicken thigh", "boneless skinless chicken thigh"],
+  "ground beef": ["beef mince", "minced beef", "ground beef mince"],
+  "ground turkey": ["turkey mince", "minced turkey"],
+  "ground pork": ["pork mince", "minced pork"],
+  "tomato": ["tomatoes", "fresh tomato", "fresh tomatoes"],
+  "onion": ["onions", "yellow onion", "yellow onions", "brown onion", "brown onions"],
+  "red onion": ["red onions"],
+  "garlic": ["garlic cloves", "fresh garlic", "garlic clove"],
+  "bell pepper": ["bell peppers", "capsicum", "sweet pepper", "sweet peppers"],
+  "red bell pepper": ["red pepper", "red capsicum", "red bell peppers"],
+  "green bell pepper": ["green pepper", "green capsicum", "green bell peppers"],
+  "olive oil": ["extra virgin olive oil", "evoo"],
+  "vegetable oil": ["veg oil", "cooking oil"],
+  "butter": ["unsalted butter", "salted butter"],
+  "milk": ["whole milk", "full fat milk", "semi skimmed milk", "2% milk"],
+  "cheese": ["cheddar", "cheddar cheese", "shredded cheese"],
+  "parmesan": ["parmesan cheese", "parmigiano", "parmigiano reggiano", "grated parmesan"],
+  "mozzarella": ["mozzarella cheese", "fresh mozzarella", "shredded mozzarella"],
+  "cream cheese": ["philadelphia", "philly cheese"],
+  "sour cream": ["soured cream"],
+  "heavy cream": ["double cream", "heavy whipping cream", "whipping cream"],
+  "pasta": ["dried pasta", "spaghetti", "penne", "fusilli", "rigatoni"],
+  "rice": ["white rice", "long grain rice", "basmati rice", "jasmine rice"],
+  "potato": ["potatoes", "white potato", "white potatoes"],
+  "sweet potato": ["sweet potatoes", "yam", "yams"],
+  "carrot": ["carrots"],
+  "celery": ["celery stalks", "celery sticks"],
+  "broccoli": ["broccoli florets", "broccoli head"],
+  "spinach": ["baby spinach", "fresh spinach"],
+  "lettuce": ["iceberg lettuce", "romaine lettuce", "cos lettuce"],
+  "cucumber": ["cucumbers"],
+  "zucchini": ["zucchinis", "courgette", "courgettes"],
+  "mushroom": ["mushrooms", "button mushrooms", "white mushrooms"],
+  "egg": ["eggs", "large egg", "large eggs"],
+  "bacon": ["streaky bacon", "bacon rashers", "bacon strips"],
+  "sausage": ["sausages", "pork sausage", "pork sausages"],
+  "flour": ["plain flour", "all purpose flour", "all-purpose flour", "ap flour"],
+  "self raising flour": ["self-raising flour", "self rising flour"],
+  "sugar": ["white sugar", "granulated sugar", "caster sugar"],
+  "brown sugar": ["light brown sugar", "dark brown sugar"],
+  "salt": ["sea salt", "table salt", "kosher salt"],
+  "black pepper": ["pepper", "ground black pepper", "cracked black pepper"],
+  "soy sauce": ["soya sauce", "light soy sauce", "dark soy sauce"],
+  "worcestershire sauce": ["worcestershire", "lea & perrins"],
+  "stock": ["broth", "bouillon"],
+  "chicken stock": ["chicken broth", "chicken bouillon"],
+  "beef stock": ["beef broth", "beef bouillon"],
+  "vegetable stock": ["vegetable broth", "veggie stock", "veggie broth"],
+  "tomato paste": ["tomato puree", "tomato concentrate"],
+  "canned tomatoes": ["tinned tomatoes", "chopped tomatoes", "diced tomatoes", "crushed tomatoes"],
+  "lemon": ["lemons", "fresh lemon"],
+  "lime": ["limes", "fresh lime"],
+  "ginger": ["fresh ginger", "ginger root"],
+  "cilantro": ["coriander", "fresh cilantro", "fresh coriander"],
+  "parsley": ["fresh parsley", "flat leaf parsley", "italian parsley"],
+  "basil": ["fresh basil", "sweet basil"],
+  "thyme": ["fresh thyme", "dried thyme"],
+  "rosemary": ["fresh rosemary", "dried rosemary"],
+  "oregano": ["dried oregano", "fresh oregano"],
+  "cumin": ["ground cumin", "cumin powder"],
+  "paprika": ["sweet paprika", "smoked paprika"],
+  "chili powder": ["chilli powder", "chile powder"],
+  "cayenne": ["cayenne pepper", "ground cayenne"],
+}
+
+// Build reverse lookup map
+const ALIAS_TO_CANONICAL: Map<string, string> = new Map()
+for (const [canonical, aliases] of Object.entries(INGREDIENT_ALIASES)) {
+  ALIAS_TO_CANONICAL.set(canonical.toLowerCase(), canonical.toLowerCase())
+  for (const alias of aliases) {
+    ALIAS_TO_CANONICAL.set(alias.toLowerCase(), canonical.toLowerCase())
+  }
+}
+
+/**
+ * Normalize an ingredient name to its canonical form
+ */
+export function normalizeIngredient(ingredient: string): string {
+  const cleaned = ingredient
+    .toLowerCase()
+    .trim()
+    // Remove common prefixes/suffixes
+    .replace(/^(fresh|dried|frozen|canned|tinned|chopped|diced|sliced|minced|ground|grated|shredded)\s+/g, "")
+    .replace(/\s+(fresh|dried|frozen|optional|to taste)$/g, "")
+    // Remove quantities at the start
+    .replace(/^\d+[\s\-]*(?:g|kg|ml|l|oz|lb|cup|cups|tbsp|tsp|tablespoon|teaspoon|bunch|head|clove|cloves)?\s*/i, "")
+    // Normalize plurals (simple approach)
+    .replace(/ies$/, "y")
+    .replace(/ves$/, "f")
+    .replace(/oes$/, "o")
+    .replace(/es$/, "")
+    .replace(/s$/, "")
+    .trim()
+
+  // Check if it matches any known alias
+  const canonical = ALIAS_TO_CANONICAL.get(cleaned)
+  if (canonical) return canonical
+
+  // Also check with the 's' back for plural forms
+  const withS = cleaned + "s"
+  const canonicalPlural = ALIAS_TO_CANONICAL.get(withS)
+  if (canonicalPlural) return canonicalPlural
+
+  return cleaned
+}
+
+/**
+ * Check if two ingredient names refer to the same ingredient
+ */
+export function ingredientsMatch(ingredient1: string, ingredient2: string): boolean {
+  return normalizeIngredient(ingredient1) === normalizeIngredient(ingredient2)
+}
+
+/**
+ * Calculate a similarity score between two ingredient names (0-1)
+ * Uses Levenshtein-like approach for fuzzy matching
+ */
+export function ingredientSimilarity(ingredient1: string, ingredient2: string): number {
+  const norm1 = normalizeIngredient(ingredient1)
+  const norm2 = normalizeIngredient(ingredient2)
+
+  if (norm1 === norm2) return 1
+
+  // Check if one contains the other
+  if (norm1.includes(norm2) || norm2.includes(norm1)) {
+    const longer = Math.max(norm1.length, norm2.length)
+    const shorter = Math.min(norm1.length, norm2.length)
+    return shorter / longer
+  }
+
+  // Simple word overlap
+  const words1 = new Set(norm1.split(/\s+/))
+  const words2 = new Set(norm2.split(/\s+/))
+  const intersection = [...words1].filter((w) => words2.has(w))
+  const union = new Set([...words1, ...words2])
+
+  return intersection.length / union.size
+}
+
+/**
+ * Find potential duplicates in a list of ingredients
+ * Returns groups of similar ingredients
+ */
+export function findDuplicateIngredients(ingredients: string[]): Map<string, string[]> {
+  const groups = new Map<string, string[]>()
+  const processed = new Set<string>()
+
+  for (const ingredient of ingredients) {
+    if (processed.has(ingredient.toLowerCase())) continue
+
+    const normalized = normalizeIngredient(ingredient)
+    const existing = groups.get(normalized)
+
+    if (existing) {
+      existing.push(ingredient)
+    } else {
+      groups.set(normalized, [ingredient])
+    }
+
+    processed.add(ingredient.toLowerCase())
+  }
+
+  // Only return groups with actual duplicates
+  const duplicates = new Map<string, string[]>()
+  for (const [key, values] of groups.entries()) {
+    if (values.length > 1) {
+      duplicates.set(key, values)
+    }
+  }
+
+  return duplicates
+}
+
+/**
+ * Check if a pantry item matches an ingredient (with fuzzy matching)
+ */
+export function pantryItemMatchesIngredient(pantryItem: string, ingredient: string): boolean {
+  // Exact normalized match
+  if (ingredientsMatch(pantryItem, ingredient)) {
+    return true
+  }
+
+  // Fuzzy match with high threshold
+  const similarity = ingredientSimilarity(pantryItem, ingredient)
+  return similarity >= 0.7
+}
+
+/**
+ * Check how many of a recipe's ingredients are available in the pantry
+ */
+export function getRecipePantryMatch(
+  recipeIngredients: string[],
+  pantryItems: string[]
+): { matched: number; total: number; percentage: number; missingIngredients: string[] } {
+  const total = recipeIngredients.length
+  let matched = 0
+  const missingIngredients: string[] = []
+
+  for (const ingredient of recipeIngredients) {
+    const hasMatch = pantryItems.some((pantryItem) => pantryItemMatchesIngredient(pantryItem, ingredient))
+    if (hasMatch) {
+      matched++
+    } else {
+      missingIngredients.push(ingredient)
+    }
+  }
+
+  return {
+    matched,
+    total,
+    percentage: total > 0 ? Math.round((matched / total) * 100) : 0,
+    missingIngredients,
+  }
+}
