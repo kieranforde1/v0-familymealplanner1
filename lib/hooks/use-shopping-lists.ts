@@ -55,7 +55,7 @@ export function useShoppingLists() {
     isLoading,
     mutate,
   } = useSWR<ShoppingList[]>(
-    recipes.length > 0 ? ["shopping-lists", recipes] : null,
+    recipes.length > 0 ? "shopping-lists" : null,
     () => fetchShoppingLists(recipes),
     {
       revalidateOnFocus: false,

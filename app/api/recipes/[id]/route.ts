@@ -1,11 +1,11 @@
 import { supabaseAdmin } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
-export async function PUT(req: Request, { params }: { params: { id: string } }) {
+export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const body = await req.json()
     const { name, cooking_time, image, ingredients, instructions } = body
-    const recipeId = params.id
+    const { id: recipeId } = await params
 
     // Update recipe
     const { error: recipeError } = await supabaseAdmin
@@ -71,9 +71,9 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
   }
 }
 
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const recipeId = params.id
+    const { id: recipeId } = await params
 
     const { error } = await supabaseAdmin.from("recipes").delete().eq("id", recipeId)
 
@@ -86,20 +86,20 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
   }
 }
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const body = await req.json()
-    const recipeId = params.id
-    
+    const { id: recipeId } = await params
+
     // Only allow updating rating and times_planned via PATCH
     const updateData: { rating?: number | null; times_planned?: number; updated_at: string } = {
       updated_at: new Date().toISOString(),
     }
-    
+
     if ('rating' in body) {
       updateData.rating = body.rating
     }
-    
+
     if ('times_planned' in body) {
       updateData.times_planned = body.times_planned
     }

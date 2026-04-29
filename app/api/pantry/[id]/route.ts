@@ -1,9 +1,9 @@
 import { supabaseAdmin } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const itemId = params.id
+    const { id: itemId } = await params
 
     const { error: deleteError } = await supabaseAdmin.from("pantry_items").delete().eq("id", itemId)
 
