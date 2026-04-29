@@ -1,23 +1,11 @@
 import { supabaseAdmin } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const body = await req.json()
     const { recipe_id, use_by_date } = body
-    const listId = params.id
-
-    const { count, error: checkError } = await supabaseAdmin
-      .from("shopping_list_recipes")
-      .select("*", { count: "exact", head: true })
-      .eq("shopping_list_id", listId)
-      .eq("recipe_id", recipe_id)
-
-    if (checkError) throw checkError
-
-    if ((count || 0) > 0) {
-      return NextResponse.json({ error: "Recipe already in list" }, { status: 400 })
-    }
+    const { id: listId } = await params
 
     const { error: insertError } = await supabaseAdmin.from("shopping_list_recipes").insert({
       shopping_list_id: listId,
@@ -25,7 +13,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       use_by_date: use_by_date || null,
     })
 
-    if (insertError) throw insertError
+    if (insertError) {
+      if (insertError.code === "23505") {
+        return NextResponse.json({ error: "Recipe already in list" }, { status: 400 })
+      }
+      throw insertError
+    }
 
     return NextResponse.json({ success: true })
   } catch (error) {

@@ -1,11 +1,11 @@
 import { supabaseAdmin } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
-export async function PUT(req: Request, { params }: { params: { id: string } }) {
+export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const body = await req.json()
     const { name, shopped } = body
-    const listId = params.id
+    const { id: listId } = await params
 
     const updateData: any = { updated_at: new Date().toISOString() }
     if (name !== undefined) updateData.name = name
@@ -22,9 +22,9 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
   }
 }
 
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const listId = params.id
+    const { id: listId } = await params
 
     const { error: deleteError } = await supabaseAdmin.from("shopping_lists").delete().eq("id", listId)
 

@@ -1,7 +1,9 @@
 "use client"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { useRecipes } from "@/lib/hooks/use-recipes"
 import { useShoppingLists } from "@/lib/hooks/use-shopping-lists"
+import { usePantry } from "@/lib/hooks/use-pantry"
+import { getRecipePantryMatch } from "@/lib/utils/ingredient-matcher"
 import { LoadingSpinner } from "@/components/loading-spinner"
 import { CookingView } from "@/components/cooking-view"
 import { Button } from "@/components/ui/button"
@@ -26,6 +28,7 @@ const formatDate = (date: Date) => {
 
 export function WeeklyPlanning() {
   const { recipes, loading: recipesLoading, incrementTimesPlanned } = useRecipes()
+  const { pantryItems } = usePantry()
   const {
     shoppingLists,
     loading: shoppingListsLoading,
@@ -49,6 +52,9 @@ export function WeeklyPlanning() {
 
   const [cookingTimeFilter, setCookingTimeFilter] = useState<string>("all")
   const [proteinFilter, setProteinFilter] = useState<string>("all")
+  const [ratingFilter, setRatingFilter] = useState<string>("all")
+  const [popularityFilter, setPopularityFilter] = useState<string>("all")
+  const [pantryFilter, setPantryFilter] = useState<string>("all")
 
   const [openDatePickerId, setOpenDatePickerId] = useState<string | null>(null)
 
@@ -172,33 +178,64 @@ export function WeeklyPlanning() {
     setCookingRecipe(recipe)
   }
 
-  const filteredRecipes = recipes.filter((recipe) => {
-    const matchesSearch =
-      recipe.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      recipe.ingredients.some((ing) => ing.item.toLowerCase().includes(searchQuery.toLowerCase()))
+  const recipesWithPantryMatch = useMemo(() => {
+    const pantryItemNames = pantryItems.map((p) => p.item)
+    return recipes.map((recipe) => {
+      const ingredientNames = recipe.ingredients.map((i) => i.item)
+      const match = getRecipePantryMatch(ingredientNames, pantryItemNames)
+      return { recipe, pantryMatch: match }
+    })
+  }, [recipes, pantryItems])
 
-    const matchesCookingTime =
-      cookingTimeFilter === "all" ||
-      (cookingTimeFilter === "quick" && recipe.cooking_time < 20) ||
-      (cookingTimeFilter === "medium" && recipe.cooking_time >= 20 && recipe.cooking_time <= 45) ||
-      (cookingTimeFilter === "long" && recipe.cooking_time > 45)
+  const filteredRecipes = recipesWithPantryMatch
+    .filter(({ recipe, pantryMatch }) => {
+      const matchesSearch =
+        recipe.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        recipe.ingredients.some((ing) => ing.item.toLowerCase().includes(searchQuery.toLowerCase()))
 
-    const meatIngredients = recipe.ingredients.filter((ing) => ing.category === "meat")
-    const hasProtein = meatIngredients.length > 0
-    const proteinType = meatIngredients.length > 0 ? meatIngredients[0].item.toLowerCase() : ""
+      const matchesCookingTime =
+        cookingTimeFilter === "all" ||
+        (cookingTimeFilter === "quick" && recipe.cooking_time < 20) ||
+        (cookingTimeFilter === "medium" && recipe.cooking_time >= 20 && recipe.cooking_time <= 45) ||
+        (cookingTimeFilter === "long" && recipe.cooking_time > 45)
 
-    const matchesProtein =
-      proteinFilter === "all" ||
-      (proteinFilter === "chicken" && proteinType.includes("chicken")) ||
-      (proteinFilter === "beef" && (proteinType.includes("beef") || proteinType.includes("steak"))) ||
-      (proteinFilter === "pork" &&
-        (proteinType.includes("pork") || proteinType.includes("bacon") || proteinType.includes("ham"))) ||
-      (proteinFilter === "fish" &&
-        (proteinType.includes("fish") || proteinType.includes("salmon") || proteinType.includes("tuna"))) ||
-      (proteinFilter === "vegetarian" && !hasProtein)
+      const meatIngredients = recipe.ingredients.filter((ing) => ing.category === "meat")
+      const hasProtein = meatIngredients.length > 0
+      const proteinType = meatIngredients.length > 0 ? meatIngredients[0].item.toLowerCase() : ""
 
-    return matchesSearch && matchesCookingTime && matchesProtein
-  })
+      const matchesProtein =
+        proteinFilter === "all" ||
+        (proteinFilter === "chicken" && proteinType.includes("chicken")) ||
+        (proteinFilter === "beef" && (proteinType.includes("beef") || proteinType.includes("steak"))) ||
+        (proteinFilter === "pork" &&
+          (proteinType.includes("pork") || proteinType.includes("bacon") || proteinType.includes("ham"))) ||
+        (proteinFilter === "fish" &&
+          (proteinType.includes("fish") || proteinType.includes("salmon") || proteinType.includes("tuna"))) ||
+        (proteinFilter === "vegetarian" && !hasProtein)
+
+      const matchesRating =
+        ratingFilter === "all" ||
+        (ratingFilter === "5" && recipe.rating === 5) ||
+        (ratingFilter === "4+" && recipe.rating !== null && recipe.rating >= 4) ||
+        (ratingFilter === "3+" && recipe.rating !== null && recipe.rating >= 3) ||
+        (ratingFilter === "unrated" && recipe.rating === null)
+
+      const matchesPopularity =
+        popularityFilter === "all" ||
+        (popularityFilter === "popular" && recipe.times_planned >= 5) ||
+        (popularityFilter === "tried" && recipe.times_planned > 0) ||
+        (popularityFilter === "untried" && recipe.times_planned === 0)
+
+      const matchesPantry =
+        pantryFilter === "all" ||
+        (pantryFilter === "ready" && pantryMatch.percentage === 100) ||
+        (pantryFilter === "almost" && pantryMatch.percentage >= 75) ||
+        (pantryFilter === "partial" && pantryMatch.percentage >= 50) ||
+        (pantryFilter === "few" && pantryMatch.percentage < 50)
+
+      return matchesSearch && matchesCookingTime && matchesProtein && matchesRating && matchesPopularity && matchesPantry
+    })
+    .map(({ recipe }) => recipe)
 
   const selectedRecipeIds = selectedGroup?.recipes.filter((r) => r.recipe && r.recipe.id).map((r) => r.recipe.id) || []
 
@@ -257,13 +294,60 @@ export function WeeklyPlanning() {
             </select>
           </div>
 
-          {(cookingTimeFilter !== "all" || proteinFilter !== "all") && (
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Rating</label>
+            <select
+              value={ratingFilter}
+              onChange={(e) => setRatingFilter(e.target.value)}
+              className="w-full p-2 text-sm border rounded-md bg-background"
+            >
+              <option value="all">All ratings</option>
+              <option value="5">5 stars only</option>
+              <option value="4+">4+ stars</option>
+              <option value="3+">3+ stars</option>
+              <option value="unrated">Unrated</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Popularity</label>
+            <select
+              value={popularityFilter}
+              onChange={(e) => setPopularityFilter(e.target.value)}
+              className="w-full p-2 text-sm border rounded-md bg-background"
+            >
+              <option value="all">All recipes</option>
+              <option value="popular">Popular (5+ times)</option>
+              <option value="tried">Tried before</option>
+              <option value="untried">Never tried</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">What Can I Make?</label>
+            <select
+              value={pantryFilter}
+              onChange={(e) => setPantryFilter(e.target.value)}
+              className="w-full p-2 text-sm border rounded-md bg-background"
+            >
+              <option value="all">All recipes</option>
+              <option value="ready">Ready to cook (100%)</option>
+              <option value="almost">Almost ready (75%+)</option>
+              <option value="partial">Partial match (50%+)</option>
+              <option value="few">Need most items</option>
+            </select>
+          </div>
+
+          {(cookingTimeFilter !== "all" || proteinFilter !== "all" || ratingFilter !== "all" || popularityFilter !== "all" || pantryFilter !== "all") && (
             <Button
               variant="outline"
               size="sm"
               onClick={() => {
                 setCookingTimeFilter("all")
                 setProteinFilter("all")
+                setRatingFilter("all")
+                setPopularityFilter("all")
+                setPantryFilter("all")
               }}
               className="w-full text-xs"
             >
@@ -523,8 +607,8 @@ export function WeeklyPlanning() {
                                           type="date"
                                           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                                           value={
-                                            recipeWithUseBy.use_by_date
-                                              ? new Date(recipeWithUseBy.use_by_date).toISOString().split("T")[0]
+                                            recipeWithUseBy.useByDate
+                                              ? new Date(recipeWithUseBy.useByDate).toISOString().split("T")[0]
                                               : ""
                                           }
                                           onChange={(e) => {
@@ -535,8 +619,8 @@ export function WeeklyPlanning() {
                                         />
                                         <Button variant="outline" size="sm" className="h-6 text-xs bg-transparent pointer-events-none">
                                           📅{" "}
-                                          {recipeWithUseBy.use_by_date
-                                            ? formatDate(new Date(recipeWithUseBy.use_by_date))
+                                          {recipeWithUseBy.useByDate
+                                            ? formatDate(new Date(recipeWithUseBy.useByDate))
                                             : "Set date"}
                                         </Button>
                                       </div>
@@ -551,8 +635,8 @@ export function WeeklyPlanning() {
                                         <PopoverTrigger asChild>
                                           <Button variant="outline" size="sm" className="h-6 text-xs bg-transparent">
                                             📅{" "}
-                                            {recipeWithUseBy.use_by_date
-                                              ? formatDate(new Date(recipeWithUseBy.use_by_date))
+                                            {recipeWithUseBy.useByDate
+                                              ? formatDate(new Date(recipeWithUseBy.useByDate))
                                               : "Set date"}
                                           </Button>
                                         </PopoverTrigger>
@@ -560,8 +644,8 @@ export function WeeklyPlanning() {
                                           <Calendar
                                             mode="single"
                                             selected={
-                                              recipeWithUseBy.use_by_date
-                                                ? new Date(recipeWithUseBy.use_by_date)
+                                              recipeWithUseBy.useByDate
+                                                ? new Date(recipeWithUseBy.useByDate)
                                                 : undefined
                                             }
                                             onSelect={(date) => handleDateChange(recipeWithUseBy.recipe.id, date)}
