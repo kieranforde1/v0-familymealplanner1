@@ -33,6 +33,7 @@ import {
   CheckCircle,
   XCircle,
   AlertCircle,
+  Camera,
 } from "@/components/icons"
 import { parseRecipeText, parseRecipeJSON } from "@/lib/utils/recipe-parser"
 import { getRecipeEmoji } from "@/lib/utils/recipe-utils"
@@ -78,6 +79,9 @@ export function ImportRecipeDialog({ onAddRecipe }: ImportRecipeDialogProps) {
   const [importProgress, setImportProgress] = useState(0)
   const [showReview, setShowReview] = useState(false)
   const [draggedInstructionIndex, setDraggedInstructionIndex] = useState<number | null>(null)
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
+  const [isExtracting, setIsExtracting] = useState(false)
 
   const handleParseBatch = () => {
     try {
@@ -391,6 +395,79 @@ Instructions:
     setDraggedInstructionIndex(null)
   }
 
+  const resizeImage = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onerror = reject
+      reader.onload = (e) => {
+        const img = new Image()
+        img.onerror = reject
+        img.onload = () => {
+          const maxDim = 1024
+          let { width, height } = img
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width)
+              width = maxDim
+            } else {
+              width = Math.round((width * maxDim) / height)
+              height = maxDim
+            }
+          }
+          const canvas = document.createElement("canvas")
+          canvas.width = width
+          canvas.height = height
+          canvas.getContext("2d")!.drawImage(img, 0, 0, width, height)
+          resolve(canvas.toDataURL("image/jpeg", 0.85).split(",")[1])
+        }
+        img.src = e.target?.result as string
+      }
+      reader.readAsDataURL(file)
+    })
+
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.size > 5 * 1024 * 1024) {
+      toast({ title: "Image too large", description: "Please choose an image under 5 MB.", variant: "destructive" })
+      return
+    }
+    if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl)
+    setImageFile(file)
+    setImagePreviewUrl(URL.createObjectURL(file))
+  }
+
+  const handleExtractFromImage = async () => {
+    if (!imageFile) return
+    setIsExtracting(true)
+    try {
+      const imageData = await resizeImage(imageFile)
+      const mediaType = imageFile.type || "image/jpeg"
+
+      const res = await fetch("/api/recipes/import-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageData, mediaType }),
+      })
+
+      const json = await res.json()
+      if (!res.ok || json.error) throw new Error(json.error ?? "Extraction failed")
+
+      const emoji = getRecipeEmoji(json.data.name)
+      setSelectedEmoji(emoji)
+      setParsedRecipe(json.data)
+      toast({ title: "Recipe extracted!", description: "Review and adjust before importing." })
+    } catch (err) {
+      toast({
+        title: "Extraction failed",
+        description: err instanceof Error ? err.message : "Please try a clearer photo.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsExtracting(false)
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -409,18 +486,22 @@ Instructions:
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="single" className="flex items-center gap-2">
-              <FileText className="h-4 w-4" />
-              Single Recipe
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
+            <TabsTrigger value="single" className="flex items-center gap-1.5">
+              <FileText className="h-4 w-4 shrink-0" />
+              <span className="truncate">Text</span>
             </TabsTrigger>
-            <TabsTrigger value="json" className="flex items-center gap-2">
-              <Code className="h-4 w-4" />
-              JSON Import
+            <TabsTrigger value="json" className="flex items-center gap-1.5">
+              <Code className="h-4 w-4 shrink-0" />
+              <span className="truncate">JSON</span>
             </TabsTrigger>
-            <TabsTrigger value="batch" className="flex items-center gap-2">
-              <Upload className="h-4 w-4" />
-              Batch Import
+            <TabsTrigger value="batch" className="flex items-center gap-1.5">
+              <Upload className="h-4 w-4 shrink-0" />
+              <span className="truncate">Batch</span>
+            </TabsTrigger>
+            <TabsTrigger value="image" className="flex items-center gap-1.5">
+              <Camera className="h-4 w-4 shrink-0" />
+              <span className="truncate">Photo</span>
             </TabsTrigger>
           </TabsList>
 
@@ -632,6 +713,73 @@ Instructions:
                   </Button>
                 </div>
               </div>
+            )}
+          </TabsContent>
+          <TabsContent value="image" className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Take a photo or choose a screenshot — from TikTok, a recipe site, or a recipe card.
+            </p>
+
+            {!imageFile ? (
+              <label className="block cursor-pointer">
+                <div className="flex flex-col items-center justify-center gap-3 p-10 border-2 border-dashed rounded-xl transition-colors hover:bg-muted/50 active:bg-muted min-h-[180px]">
+                  <Camera className="h-12 w-12 text-muted-foreground" />
+                  <div className="text-center space-y-1">
+                    <p className="font-medium text-base">Tap to add photo</p>
+                    <p className="text-xs text-muted-foreground">JPEG, PNG or WebP · max 5 MB</p>
+                  </div>
+                </div>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  className="sr-only"
+                  onChange={handleImageSelect}
+                />
+              </label>
+            ) : (
+              <div className="space-y-2">
+                <div className="relative rounded-xl overflow-hidden bg-muted">
+                  {imagePreviewUrl && (
+                    <img
+                      src={imagePreviewUrl}
+                      alt="Selected recipe"
+                      className="w-full max-h-56 object-contain"
+                    />
+                  )}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="absolute top-2 right-2 h-8 w-8 p-0 rounded-full"
+                    onClick={() => {
+                      setImageFile(null)
+                      if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl)
+                      setImagePreviewUrl(null)
+                    }}
+                  >
+                    ×
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground truncate">{imageFile.name}</p>
+              </div>
+            )}
+
+            {isExtracting ? (
+              <div className="flex flex-col items-center gap-3 py-6">
+                <div className="h-9 w-9 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                <p className="text-sm text-muted-foreground">Extracting recipe… this takes a few seconds</p>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                size="lg"
+                className="w-full"
+                onClick={handleExtractFromImage}
+                disabled={!imageFile}
+              >
+                <Camera className="h-4 w-4 mr-2" />
+                Extract Recipe
+              </Button>
             )}
           </TabsContent>
         </Tabs>

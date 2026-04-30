@@ -4,7 +4,7 @@ import type { Recipe } from "@/lib/types"
 import { Card, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Clock, Trash2, Edit, ChefHat } from "@/components/ui/icons"
+import { Clock, Trash2, Edit, ChefHat, Sparkles } from "@/components/ui/icons"
 import { isSlowCookerRecipe } from "@/lib/utils/recipe-utils"
 import { StarRating } from "@/components/star-rating"
 
@@ -14,6 +14,7 @@ interface RecipeCardProps {
   onEdit?: (recipe: Recipe) => void
   onSelect?: (recipe: Recipe) => void
   onChefMode?: (recipe: Recipe) => void
+  onSuggest?: (recipe: Recipe) => void
   onRatingChange?: (recipeId: string, rating: number | null) => void
   isSelected?: boolean
   showActions?: boolean
@@ -26,6 +27,7 @@ export function RecipeCard({
   onEdit,
   onSelect,
   onChefMode,
+  onSuggest,
   onRatingChange,
   isSelected = false,
   showActions = true,
@@ -100,19 +102,38 @@ export function RecipeCard({
             </span>
           )}
         </div>
-        {onChefMode && (
-          <Button
-            variant="default"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation()
-              onChefMode(recipe)
-            }}
-            className="mt-1.5 w-full h-8 text-xs"
-          >
-            <ChefHat size={14} className="mr-1" />
-            Start cooking
-          </Button>
+        {(onChefMode || onSuggest) && (
+          <div className={`mt-1.5 flex gap-1.5 ${onChefMode && onSuggest ? "" : ""}`}>
+            {onChefMode && (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onChefMode(recipe)
+                }}
+                className={`h-8 text-xs ${onSuggest ? "flex-1" : "w-full"}`}
+              >
+                <ChefHat size={14} className="mr-1" />
+                Start cooking
+              </Button>
+            )}
+            {onSuggest && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onSuggest(recipe)
+                }}
+                className={`h-8 text-xs ${onChefMode ? "flex-shrink-0 px-2" : "w-full"}`}
+                title="Get AI suggestions"
+              >
+                <Sparkles size={14} className={onChefMode ? "" : "mr-1"} />
+                {!onChefMode && "Suggest improvements"}
+              </Button>
+            )}
+          </div>
         )}
       </CardHeader>
     </Card>

@@ -8,6 +8,7 @@ import { AddRecipeDialog } from "@/components/add-recipe-dialog"
 import { ImportRecipeDialog } from "@/components/import-recipe-dialog"
 import { EditRecipeDialog } from "@/components/edit-recipe-dialog"
 import { CookingView } from "@/components/cooking-view"
+import { RecipeSuggestionsSheet } from "@/components/recipe-suggestions-sheet"
 import { LoadingSpinner } from "@/components/loading-spinner"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -20,6 +21,7 @@ export function RecipeLibrary() {
   const { pantryItems, loading: pantryLoading } = usePantry()
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null)
   const [viewingRecipe, setViewingRecipe] = useState<Recipe | null>(null)
+  const [suggestingRecipe, setSuggestingRecipe] = useState<Recipe | null>(null)
 
   const [searchQuery, setSearchQuery] = useState("")
   const [cookingTimeFilter, setCookingTimeFilter] = useState<string>("all")
@@ -322,6 +324,7 @@ export function RecipeLibrary() {
                 onDelete={deleteRecipe}
                 onEdit={setEditingRecipe}
                 onSelect={setViewingRecipe}
+                onSuggest={setSuggestingRecipe}
                 onRatingChange={updateRating}
                 showActions={true}
               />
@@ -369,6 +372,12 @@ export function RecipeLibrary() {
           }}
         />
       )}
+
+      <RecipeSuggestionsSheet
+        recipe={suggestingRecipe}
+        open={!!suggestingRecipe}
+        onOpenChange={(open) => { if (!open) setSuggestingRecipe(null) }}
+      />
     </div>
   )
 }
