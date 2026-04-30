@@ -4,7 +4,6 @@ import { useState, useMemo } from "react"
 import { useRecipes } from "@/lib/hooks/use-recipes"
 import { usePantry } from "@/lib/hooks/use-pantry"
 import { RecipeCard } from "@/components/recipe-card"
-import { AddRecipeDialog } from "@/components/add-recipe-dialog"
 import { ImportRecipeDialog } from "@/components/import-recipe-dialog"
 import { EditRecipeDialog } from "@/components/edit-recipe-dialog"
 import { CookingView } from "@/components/cooking-view"
@@ -131,10 +130,7 @@ export function RecipeLibrary() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">Recipe Library</h2>
-        <div className="flex gap-2">
-          <ImportRecipeDialog onAddRecipe={addRecipe} />
-          <AddRecipeDialog onAddRecipe={addRecipe} />
-        </div>
+        <ImportRecipeDialog onAddRecipe={addRecipe} />
       </div>
 
       <div className="space-y-3 p-3 border rounded-lg bg-muted/30">

@@ -34,9 +34,12 @@ import {
   XCircle,
   AlertCircle,
   Camera,
+  X,
 } from "@/components/icons"
 import { parseRecipeText, parseRecipeJSON } from "@/lib/utils/recipe-parser"
 import { getRecipeEmoji } from "@/lib/utils/recipe-utils"
+import { EmojiPicker } from "@/components/emoji-picker"
+import { suggestEmojiForRecipe } from "@/lib/utils/emoji-suggestions"
 import { toast } from "@/hooks/use-toast"
 
 interface ImportRecipeDialogProps {
@@ -64,7 +67,7 @@ interface ParsedRecipe {
 
 export function ImportRecipeDialog({ onAddRecipe }: ImportRecipeDialogProps) {
   const [open, setOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState("single")
+  const [activeTab, setActiveTab] = useState("image")
   const [textInput, setTextInput] = useState("")
   const [jsonInput, setJsonInput] = useState("")
   const [batchJsonInput, setBatchJsonInput] = useState("")
@@ -82,6 +85,15 @@ export function ImportRecipeDialog({ onAddRecipe }: ImportRecipeDialogProps) {
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
   const [isExtracting, setIsExtracting] = useState(false)
+
+  // Manual add state
+  const [manualName, setManualName] = useState("")
+  const [manualCookingTime, setManualCookingTime] = useState("")
+  const [manualEmoji, setManualEmoji] = useState("🍝")
+  const [manualIngredients, setManualIngredients] = useState<{ item: string; amount: string; category: string }[]>([])
+  const [manualInstructions, setManualInstructions] = useState<string[]>([])
+  const [newManualIngredient, setNewManualIngredient] = useState({ item: "", amount: "", category: "" })
+  const [newManualInstruction, setNewManualInstruction] = useState("")
 
   const handleParseBatch = () => {
     try {
@@ -468,25 +480,58 @@ Instructions:
     }
   }
 
+  const handleManualSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!manualName || !manualCookingTime || manualIngredients.length === 0 || manualInstructions.length === 0) return
+    setIsSubmitting(true)
+    try {
+      await onAddRecipe({
+        name: manualName,
+        cooking_time: Number.parseInt(manualCookingTime),
+        image: manualEmoji,
+        ingredients: manualIngredients,
+        instructions: manualInstructions,
+      })
+      setManualName("")
+      setManualCookingTime("")
+      setManualEmoji("🍝")
+      setManualIngredients([])
+      setManualInstructions([])
+      setOpen(false)
+      toast({ title: "Recipe added", description: `${manualName} has been added to your library.` })
+    } catch (error) {
+      toast({ title: "Failed to add recipe", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="px-8 py-6 bg-transparent text-base">
-          <Import className="h-4 w-4 mr-2" />
-          Import Recipe
+        <Button className="px-8 py-6 text-base">
+          <Plus className="h-4 w-4 mr-2" />
+          Add Recipe
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Import Recipe</DialogTitle>
+          <DialogTitle>Add Recipe</DialogTitle>
           <DialogDescription>
-            Import single recipes or batch import multiple recipes at once. Parse and review before adding to your
-            collection.
+            Add a recipe manually, import from a photo, paste text or JSON, or batch import multiple at once.
           </DialogDescription>
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
+          <TabsList className="grid w-full grid-cols-3 sm:grid-cols-5">
+            <TabsTrigger value="image" className="flex items-center gap-1.5">
+              <Camera className="h-4 w-4 shrink-0" />
+              <span className="truncate">Photo</span>
+            </TabsTrigger>
+            <TabsTrigger value="manual" className="flex items-center gap-1.5">
+              <Plus className="h-4 w-4 shrink-0" />
+              <span className="truncate">Manual</span>
+            </TabsTrigger>
             <TabsTrigger value="single" className="flex items-center gap-1.5">
               <FileText className="h-4 w-4 shrink-0" />
               <span className="truncate">Text</span>
@@ -498,10 +543,6 @@ Instructions:
             <TabsTrigger value="batch" className="flex items-center gap-1.5">
               <Upload className="h-4 w-4 shrink-0" />
               <span className="truncate">Batch</span>
-            </TabsTrigger>
-            <TabsTrigger value="image" className="flex items-center gap-1.5">
-              <Camera className="h-4 w-4 shrink-0" />
-              <span className="truncate">Photo</span>
             </TabsTrigger>
           </TabsList>
 
@@ -783,6 +824,145 @@ Instructions:
             )}
           </TabsContent>
         </Tabs>
+
+          <TabsContent value="manual" className="space-y-4">
+            <form onSubmit={handleManualSubmit} className="space-y-5">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="manual-name">Recipe Name</Label>
+                  <Input
+                    id="manual-name"
+                    value={manualName}
+                    onChange={(e) => {
+                      setManualName(e.target.value)
+                      if (e.target.value.length >= 3) setManualEmoji(suggestEmojiForRecipe(e.target.value))
+                    }}
+                    placeholder="Enter recipe name"
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="manual-time">Cooking Time (minutes)</Label>
+                  <Input
+                    id="manual-time"
+                    type="number"
+                    value={manualCookingTime}
+                    onChange={(e) => setManualCookingTime(e.target.value)}
+                    placeholder="30"
+                    required
+                  />
+                </div>
+              </div>
+
+              <EmojiPicker value={manualEmoji} onChange={setManualEmoji} />
+
+              <div className="space-y-3">
+                <Label>Ingredients</Label>
+                <div className="grid grid-cols-12 gap-2">
+                  <Input
+                    className="col-span-5"
+                    placeholder="Ingredient name"
+                    value={newManualIngredient.item}
+                    onChange={(e) => setNewManualIngredient({ ...newManualIngredient, item: e.target.value })}
+                  />
+                  <Input
+                    className="col-span-3"
+                    placeholder="Amount"
+                    value={newManualIngredient.amount}
+                    onChange={(e) => setNewManualIngredient({ ...newManualIngredient, amount: e.target.value })}
+                  />
+                  <Select
+                    value={newManualIngredient.category}
+                    onValueChange={(value) => setNewManualIngredient({ ...newManualIngredient, category: value })}
+                  >
+                    <SelectTrigger className="col-span-3">
+                      <SelectValue placeholder="Category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATEGORIES.map((cat) => (
+                        <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="col-span-1"
+                    onClick={() => {
+                      if (newManualIngredient.item && newManualIngredient.amount && newManualIngredient.category) {
+                        setManualIngredients([...manualIngredients, newManualIngredient])
+                        setNewManualIngredient({ item: "", amount: "", category: "" })
+                      }
+                    }}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {manualIngredients.map((ing, i) => (
+                    <Badge key={i} variant="secondary" className="flex items-center gap-1">
+                      {ing.item} ({ing.amount})
+                      <button type="button" onClick={() => setManualIngredients(manualIngredients.filter((_, j) => j !== i))} className="ml-1 hover:text-destructive">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <Label>Instructions</Label>
+                <div className="flex gap-2">
+                  <Textarea
+                    placeholder="Add a cooking instruction..."
+                    value={newManualInstruction}
+                    onChange={(e) => setNewManualInstruction(e.target.value)}
+                    className="flex-1"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey && newManualInstruction.trim()) {
+                        e.preventDefault()
+                        setManualInstructions([...manualInstructions, newManualInstruction.trim()])
+                        setNewManualInstruction("")
+                      }
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      if (newManualInstruction.trim()) {
+                        setManualInstructions([...manualInstructions, newManualInstruction.trim()])
+                        setNewManualInstruction("")
+                      }
+                    }}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="space-y-2">
+                  {manualInstructions.map((inst, i) => (
+                    <div key={i} className="flex items-start gap-2 p-3 bg-muted rounded-lg">
+                      <span className="font-medium text-sm">{i + 1}.</span>
+                      <span className="flex-1 text-sm">{inst}</span>
+                      <button type="button" onClick={() => setManualInstructions(manualInstructions.filter((_, j) => j !== i))} className="hover:text-destructive">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+                <Button
+                  type="submit"
+                  disabled={isSubmitting || !manualName || !manualCookingTime || manualIngredients.length === 0 || manualInstructions.length === 0}
+                >
+                  {isSubmitting ? "Adding..." : "Add Recipe"}
+                </Button>
+              </div>
+            </form>
+          </TabsContent>
 
         {/* Single recipe preview section - existing code unchanged */}
         {parsedRecipe && activeTab !== "batch" && (

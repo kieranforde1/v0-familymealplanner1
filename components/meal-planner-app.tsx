@@ -5,8 +5,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { RecipeLibrary } from "@/components/recipe-library"
 import { WeeklyPlanning } from "@/components/weekly-planning"
 import { ShoppingList } from "@/components/shopping-list"
-import { DataManagement } from "@/components/data-management"
-
 export function MealPlannerApp() {
   const [activeTab, setActiveTab] = useState("planning")
 
@@ -35,9 +33,8 @@ export function MealPlannerApp() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+        <div className="container mx-auto px-4 py-4">
           <h1 className="text-2xl font-bold text-primary">Family Meal Planner</h1>
-          <DataManagement />
         </div>
       </header>
 
