@@ -82,8 +82,8 @@ export function ImportRecipeDialog({ onAddRecipe }: ImportRecipeDialogProps) {
   const [importProgress, setImportProgress] = useState(0)
   const [showReview, setShowReview] = useState(false)
   const [draggedInstructionIndex, setDraggedInstructionIndex] = useState<number | null>(null)
-  const [imageFile, setImageFile] = useState<File | null>(null)
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
+  const [imageFiles, setImageFiles] = useState<File[]>([])
+  const [imagePreviewUrls, setImagePreviewUrls] = useState<string[]>([])
   const [isExtracting, setIsExtracting] = useState(false)
 
   // Manual add state
@@ -438,28 +438,50 @@ Instructions:
     })
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (file.size > 5 * 1024 * 1024) {
-      toast({ title: "Image too large", description: "Please choose an image under 5 MB.", variant: "destructive" })
+    const files = Array.from(e.target.files ?? [])
+    if (files.length === 0) return
+
+    const oversized = files.filter((f) => f.size > 20 * 1024 * 1024)
+    if (oversized.length > 0) {
+      toast({ title: "Image too large", description: "Please choose images under 20 MB each.", variant: "destructive" })
       return
     }
-    if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl)
-    setImageFile(file)
-    setImagePreviewUrl(URL.createObjectURL(file))
+
+    const remaining = 4 - imageFiles.length
+    const toAdd = files.slice(0, remaining)
+
+    if (files.length > remaining) {
+      toast({ title: "Maximum 4 images", description: "Only the first images were added.", variant: "destructive" })
+    }
+
+    const newUrls = toAdd.map((f) => URL.createObjectURL(f))
+    setImageFiles((prev) => [...prev, ...toAdd])
+    setImagePreviewUrls((prev) => [...prev, ...newUrls])
+    // reset input so same file can be re-selected if removed
+    e.target.value = ""
+  }
+
+  const removeImage = (index: number) => {
+    URL.revokeObjectURL(imagePreviewUrls[index])
+    setImageFiles((prev) => prev.filter((_, i) => i !== index))
+    setImagePreviewUrls((prev) => prev.filter((_, i) => i !== index))
   }
 
   const handleExtractFromImage = async () => {
-    if (!imageFile) return
+    if (imageFiles.length === 0) return
     setIsExtracting(true)
     try {
-      const imageData = await resizeImage(imageFile)
-      const mediaType = imageFile.type || "image/jpeg"
+      const images = await Promise.all(
+        imageFiles.map(async (file) => ({
+          imageData: await resizeImage(file),
+          mediaType: file.type || "image/jpeg",
+        }))
+      )
 
       const res = await fetch("/api/recipes/import-image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageData, mediaType }),
+        body: JSON.stringify({ images }),
       })
 
       const json = await res.json()
@@ -523,26 +545,26 @@ Instructions:
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-3 sm:grid-cols-5">
-            <TabsTrigger value="image" className="flex items-center gap-1.5">
+          <TabsList className="grid w-full grid-cols-5">
+            <TabsTrigger value="image" className="flex items-center justify-center gap-1.5 px-1">
               <Camera className="h-4 w-4 shrink-0" />
-              <span className="truncate">Photo</span>
+              <span className="hidden sm:inline truncate">Photo</span>
             </TabsTrigger>
-            <TabsTrigger value="manual" className="flex items-center gap-1.5">
+            <TabsTrigger value="manual" className="flex items-center justify-center gap-1.5 px-1">
               <Plus className="h-4 w-4 shrink-0" />
-              <span className="truncate">Manual</span>
+              <span className="hidden sm:inline truncate">Manual</span>
             </TabsTrigger>
-            <TabsTrigger value="single" className="flex items-center gap-1.5">
+            <TabsTrigger value="single" className="flex items-center justify-center gap-1.5 px-1">
               <FileText className="h-4 w-4 shrink-0" />
-              <span className="truncate">Text</span>
+              <span className="hidden sm:inline truncate">Text</span>
             </TabsTrigger>
-            <TabsTrigger value="json" className="flex items-center gap-1.5">
+            <TabsTrigger value="json" className="flex items-center justify-center gap-1.5 px-1">
               <Code className="h-4 w-4 shrink-0" />
-              <span className="truncate">JSON</span>
+              <span className="hidden sm:inline truncate">JSON</span>
             </TabsTrigger>
-            <TabsTrigger value="batch" className="flex items-center gap-1.5">
+            <TabsTrigger value="batch" className="flex items-center justify-center gap-1.5 px-1">
               <Upload className="h-4 w-4 shrink-0" />
-              <span className="truncate">Batch</span>
+              <span className="hidden sm:inline truncate">Batch</span>
             </TabsTrigger>
           </TabsList>
 
@@ -758,51 +780,47 @@ Instructions:
           </TabsContent>
           <TabsContent value="image" className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Take a photo or choose a screenshot — from TikTok, a recipe site, or a recipe card.
+              Upload up to 4 photos — TikTok screenshots, recipe cards, or webpages. Claude will merge them into one recipe.
             </p>
 
-            {!imageFile ? (
+            {/* Thumbnail grid */}
+            {imagePreviewUrls.length > 0 && (
+              <div className="grid grid-cols-2 gap-2">
+                {imagePreviewUrls.map((url, i) => (
+                  <div key={i} className="relative rounded-xl overflow-hidden bg-muted aspect-video">
+                    <img src={url} alt={`Recipe image ${i + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removeImage(i)}
+                      className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-black/60 text-white flex items-center justify-center text-sm leading-none hover:bg-black/80"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Add photo button — shown when < 4 images */}
+            {imageFiles.length < 4 && (
               <label className="block cursor-pointer">
-                <div className="flex flex-col items-center justify-center gap-3 p-10 border-2 border-dashed rounded-xl transition-colors hover:bg-muted/50 active:bg-muted min-h-[180px]">
-                  <Camera className="h-12 w-12 text-muted-foreground" />
+                <div className="flex flex-col items-center justify-center gap-3 p-8 border-2 border-dashed rounded-xl transition-colors hover:bg-muted/50 active:bg-muted min-h-[140px]">
+                  <Camera className="h-10 w-10 text-muted-foreground" />
                   <div className="text-center space-y-1">
-                    <p className="font-medium text-base">Tap to add photo</p>
-                    <p className="text-xs text-muted-foreground">JPEG, PNG or WebP · max 5 MB</p>
+                    <p className="font-medium text-base">
+                      {imageFiles.length === 0 ? "Tap to add photo" : "Add another photo"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">JPEG, PNG or WebP · max 20 MB each · up to 4 images</p>
                   </div>
                 </div>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
                   className="sr-only"
+                  multiple
                   onChange={handleImageSelect}
                 />
               </label>
-            ) : (
-              <div className="space-y-2">
-                <div className="relative rounded-xl overflow-hidden bg-muted">
-                  {imagePreviewUrl && (
-                    <img
-                      src={imagePreviewUrl}
-                      alt="Selected recipe"
-                      className="w-full max-h-56 object-contain"
-                    />
-                  )}
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="absolute top-2 right-2 h-8 w-8 p-0 rounded-full"
-                    onClick={() => {
-                      setImageFile(null)
-                      if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl)
-                      setImagePreviewUrl(null)
-                    }}
-                  >
-                    ×
-                  </Button>
-                </div>
-                <p className="text-xs text-muted-foreground truncate">{imageFile.name}</p>
-              </div>
             )}
 
             {isExtracting ? (
@@ -816,10 +834,10 @@ Instructions:
                 size="lg"
                 className="w-full"
                 onClick={handleExtractFromImage}
-                disabled={!imageFile}
+                disabled={imageFiles.length === 0}
               >
                 <Camera className="h-4 w-4 mr-2" />
-                Extract Recipe
+                Extract Recipe{imageFiles.length > 1 ? ` from ${imageFiles.length} images` : ""}
               </Button>
             )}
           </TabsContent>
