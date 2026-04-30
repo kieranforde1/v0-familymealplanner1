@@ -7,7 +7,7 @@ const client = new Anthropic()
 
 export async function POST(req: Request) {
   try {
-    const { recipe } = await req.json()
+    const { recipe, userPrompt } = await req.json()
     if (!recipe) return NextResponse.json({ error: "Missing recipe" }, { status: 400 })
 
     const ingredientList = recipe.ingredients
@@ -17,6 +17,8 @@ export async function POST(req: Request) {
     const instructionList = recipe.instructions
       .map((inst: any, idx: number) => `${idx + 1}. ${inst.instruction ?? inst}`)
       .join("\n")
+
+    const userRequest = userPrompt ? `\n\nThe user has also asked: "${userPrompt}". Incorporate this into your suggestions.` : ""
 
     const prompt = `You are a helpful cooking assistant reviewing a family recipe. Here is the recipe:
 
@@ -35,7 +37,7 @@ Suggest 3–5 specific, practical improvements. Only include sections where you 
 - **Substitutions** – healthier swaps or useful alternatives
 - **Serving** – presentation, pairings, portions
 
-Keep each suggestion concise and actionable. Use markdown formatting.`
+Keep each suggestion concise and actionable. Use markdown formatting.${userRequest}`
 
     const stream = new ReadableStream({
       async start(controller) {
@@ -62,6 +64,7 @@ Keep each suggestion concise and actionable. Use markdown formatting.`
     })
   } catch (error) {
     console.error("[v0] Error generating suggestions:", error)
-    return NextResponse.json({ error: "Failed to generate suggestions" }, { status: 500 })
+    const message = error instanceof Error ? error.message : "Failed to generate suggestions"
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

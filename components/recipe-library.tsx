@@ -122,12 +122,19 @@ export function RecipeLibrary() {
   if (loading) return <LoadingSpinner />
   if (error) return <div className="text-center text-red-500">Error: {error}</div>
 
-  if (viewingRecipe) {
-    return <CookingView recipe={viewingRecipe} onClose={handleCloseView} />
-  }
-
   return (
-    <div className="space-y-4">
+    <>
+      <RecipeSuggestionsSheet
+        recipe={suggestingRecipe}
+        open={!!suggestingRecipe}
+        onOpenChange={(open) => { if (!open) setSuggestingRecipe(null) }}
+        onUpdateRecipe={async (recipeId, data) => { await updateRecipe(recipeId, data); setSuggestingRecipe(null) }}
+      />
+
+      {viewingRecipe ? (
+        <CookingView recipe={viewingRecipe} onClose={handleCloseView} />
+      ) : (
+      <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">Recipe Library</h2>
         <ImportRecipeDialog onAddRecipe={addRecipe} />
@@ -361,19 +368,11 @@ export function RecipeLibrary() {
           recipe={editingRecipe}
           onUpdateRecipe={updateRecipe}
           open={true}
-          onOpenChange={(open) => {
-            if (!open) {
-              handleCloseEdit()
-            }
-          }}
+          onOpenChange={(open) => { if (!open) handleCloseEdit() }}
         />
       )}
-
-      <RecipeSuggestionsSheet
-        recipe={suggestingRecipe}
-        open={!!suggestingRecipe}
-        onOpenChange={(open) => { if (!open) setSuggestingRecipe(null) }}
-      />
     </div>
+      )}
+    </>
   )
 }

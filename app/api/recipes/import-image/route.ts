@@ -5,7 +5,10 @@ export const maxDuration = 60
 
 const client = new Anthropic()
 
-const PROMPT = `You are a recipe extraction assistant. Analyze this image (which may be a TikTok screenshot, a photo of a handwritten or printed recipe card, or a screenshot of a recipe webpage) and extract the recipe it contains.
+const SUPPORTED = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const
+type SupportedMedia = typeof SUPPORTED[number]
+
+const PROMPT = `You are a recipe extraction assistant. Analyze the provided image(s) — which may be TikTok screenshots, photos of recipe cards, or screenshots of recipe webpages — and extract the recipe they contain. If multiple images are provided, combine the information from all of them into a single complete recipe.
 
 Return ONLY valid JSON with no markdown fences, no explanation, and no extra text. Use this exact shape:
 
@@ -24,23 +27,43 @@ Return ONLY valid JSON with no markdown fences, no explanation, and no extra tex
 
 Category guidance: "cupboard" covers dry goods, canned goods, oils, sauces, spices. "fruit & veg" covers all fresh produce. Use your best judgment for ambiguous items. cooking_time should be total minutes (prep + cook); estimate 30 if unknown.
 
-If the image does not contain a recipe, return exactly: {"error": "No recipe found in image"}`
+If the image(s) do not contain a recipe, return exactly: {"error": "No recipe found in image"}`
 
 export async function POST(req: Request) {
   try {
-    const { imageData, mediaType } = await req.json()
+    const body = await req.json()
 
-    if (!imageData || !mediaType) {
-      return NextResponse.json({ error: "Missing imageData or mediaType" }, { status: 400 })
+    // Normalise: accept both { images: [...] } and legacy { imageData, mediaType }
+    let images: { imageData: string; mediaType: string }[]
+    if (body.images) {
+      images = body.images
+    } else if (body.imageData) {
+      images = [{ imageData: body.imageData, mediaType: body.mediaType }]
+    } else {
+      return NextResponse.json({ error: "Missing image data" }, { status: 400 })
     }
 
-    const supported = ["image/jpeg", "image/png", "image/gif", "image/webp"]
-    if (!supported.includes(mediaType)) {
-      return NextResponse.json(
-        { error: "Unsupported format. Please use JPEG, PNG, WebP, or GIF." },
-        { status: 400 },
-      )
+    if (images.length === 0 || images.length > 4) {
+      return NextResponse.json({ error: "Provide between 1 and 4 images" }, { status: 400 })
     }
+
+    for (const img of images) {
+      if (!SUPPORTED.includes(img.mediaType as SupportedMedia)) {
+        return NextResponse.json(
+          { error: "Unsupported format. Please use JPEG, PNG, WebP, or GIF." },
+          { status: 400 },
+        )
+      }
+    }
+
+    const imageBlocks: Anthropic.ImageBlockParam[] = images.map((img) => ({
+      type: "image",
+      source: {
+        type: "base64",
+        media_type: img.mediaType as SupportedMedia,
+        data: img.imageData,
+      },
+    }))
 
     const message = await client.messages.create({
       model: "claude-sonnet-4-6",
@@ -49,14 +72,7 @@ export async function POST(req: Request) {
         {
           role: "user",
           content: [
-            {
-              type: "image",
-              source: {
-                type: "base64",
-                media_type: mediaType as "image/jpeg" | "image/png" | "image/gif" | "image/webp",
-                data: imageData,
-              },
-            },
+            ...imageBlocks,
             { type: "text", text: PROMPT },
           ],
         },
