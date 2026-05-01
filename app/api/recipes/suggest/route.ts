@@ -1,9 +1,9 @@
-import { GoogleGenerativeAI } from "@google/generative-ai"
+import { GoogleGenAI } from "@google/genai"
 import { NextResponse } from "next/server"
 
 export const maxDuration = 60
 
-const genAI = new GoogleGenerativeAI(process.env.GOOGLE_AI_API_KEY!)
+const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_AI_API_KEY! })
 
 export async function POST(req: Request) {
   try {
@@ -39,15 +39,17 @@ Suggest 3–5 specific, practical improvements. Only include sections where you 
 
 Keep each suggestion concise and actionable. Use markdown formatting.${userRequest}`
 
-    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" })
-    const result = await model.generateContentStream(prompt)
+    const response = await ai.models.generateContentStream({
+      model: "gemini-2.0-flash-lite",
+      contents: prompt,
+    })
 
     const stream = new ReadableStream({
       async start(controller) {
         const enc = new TextEncoder()
         try {
-          for await (const chunk of result.stream) {
-            const text = chunk.text()
+          for await (const chunk of response) {
+            const text = chunk.text
             if (text) controller.enqueue(enc.encode(text))
           }
         } catch (err) {

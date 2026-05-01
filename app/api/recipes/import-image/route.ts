@@ -1,9 +1,9 @@
-import { GoogleGenerativeAI } from "@google/generative-ai"
+import { GoogleGenAI } from "@google/genai"
 import { NextResponse } from "next/server"
 
 export const maxDuration = 60
 
-const genAI = new GoogleGenerativeAI(process.env.GOOGLE_AI_API_KEY!)
+const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_AI_API_KEY! })
 
 const SUPPORTED = ["image/jpeg", "image/png", "image/gif", "image/webp"]
 
@@ -55,17 +55,19 @@ export async function POST(req: Request) {
       }
     }
 
-    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" })
-
-    const parts = [
+    const contents = [
       ...images.map((img) => ({
         inlineData: { mimeType: img.mediaType, data: img.imageData },
       })),
       { text: PROMPT },
     ]
 
-    const result = await model.generateContent(parts)
-    const raw = result.response.text()
+    const response = await ai.models.generateContent({
+      model: "gemini-2.0-flash-lite",
+      contents,
+    })
+
+    const raw = response.text ?? ""
     const clean = raw.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim()
     const parsed = JSON.parse(clean)
 
