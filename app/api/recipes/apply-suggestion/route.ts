@@ -1,9 +1,9 @@
-import Anthropic from "@anthropic-ai/sdk"
+import { GoogleGenAI } from "@google/genai"
 import { NextResponse } from "next/server"
 
 export const maxDuration = 60
 
-const client = new Anthropic()
+const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_AI_API_KEY! })
 
 export async function POST(req: Request) {
   try {
@@ -48,13 +48,12 @@ Apply the requested change and return the complete updated recipe as valid JSON 
 
 Keep all existing content unless the user's request requires changing it. Only modify what is necessary.`
 
-    const message = await client.messages.create({
-      model: "claude-sonnet-4-6",
-      max_tokens: 2048,
-      messages: [{ role: "user", content: prompt }],
+    const response = await ai.models.generateContent({
+      model: "gemini-2.0-flash-lite",
+      contents: prompt,
     })
 
-    const raw = message.content[0].type === "text" ? message.content[0].text : ""
+    const raw = response.text ?? ""
     const clean = raw.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim()
     const parsed = JSON.parse(clean)
 
@@ -62,7 +61,7 @@ Keep all existing content unless the user's request requires changing it. Only m
   } catch (error) {
     console.error("[v0] Error applying suggestion:", error)
     if (error instanceof SyntaxError) {
-      return NextResponse.json({ error: "Couldn't parse updated recipe from Claude's response." }, { status: 422 })
+      return NextResponse.json({ error: "Couldn't parse updated recipe from the response." }, { status: 422 })
     }
     return NextResponse.json({ error: "Failed to apply suggestion" }, { status: 500 })
   }

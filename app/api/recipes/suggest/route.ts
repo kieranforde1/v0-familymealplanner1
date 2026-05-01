@@ -1,9 +1,9 @@
-import Anthropic from "@anthropic-ai/sdk"
+import { GoogleGenAI } from "@google/genai"
 import { NextResponse } from "next/server"
 
 export const maxDuration = 60
 
-const client = new Anthropic()
+const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_AI_API_KEY! })
 
 export async function POST(req: Request) {
   try {
@@ -39,23 +39,25 @@ Suggest 3–5 specific, practical improvements. Only include sections where you 
 
 Keep each suggestion concise and actionable. Use markdown formatting.${userRequest}`
 
+    const response = await ai.models.generateContentStream({
+      model: "gemini-2.0-flash-lite",
+      contents: prompt,
+    })
+
     const stream = new ReadableStream({
       async start(controller) {
         const enc = new TextEncoder()
-        const messageStream = client.messages.stream({
-          model: "claude-sonnet-4-6",
-          max_tokens: 1024,
-          messages: [{ role: "user", content: prompt }],
-        })
-        for await (const event of messageStream) {
-          if (
-            event.type === "content_block_delta" &&
-            event.delta.type === "text_delta"
-          ) {
-            controller.enqueue(enc.encode(event.delta.text))
+        try {
+          for await (const chunk of response) {
+            const text = chunk.text
+            if (text) controller.enqueue(enc.encode(text))
           }
+        } catch (err) {
+          console.error("[suggest] Stream error:", err)
+          controller.error(err)
+        } finally {
+          controller.close()
         }
-        controller.close()
       },
     })
 
