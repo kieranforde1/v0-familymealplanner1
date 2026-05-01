@@ -1,12 +1,11 @@
-import Anthropic from "@anthropic-ai/sdk"
+import { GoogleGenerativeAI } from "@google/generative-ai"
 import { NextResponse } from "next/server"
 
 export const maxDuration = 60
 
-const client = new Anthropic()
+const genAI = new GoogleGenerativeAI(process.env.GOOGLE_AI_API_KEY!)
 
-const SUPPORTED = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const
-type SupportedMedia = typeof SUPPORTED[number]
+const SUPPORTED = ["image/jpeg", "image/png", "image/gif", "image/webp"]
 
 const PROMPT = `You are a recipe extraction assistant. Analyze the provided image(s) — which may be TikTok screenshots, photos of recipe cards, or screenshots of recipe webpages — and extract the recipe they contain. If multiple images are provided, combine the information from all of them into a single complete recipe.
 
@@ -25,7 +24,7 @@ Return ONLY valid JSON with no markdown fences, no explanation, and no extra tex
   "instructions": ["step 1", "step 2"]
 }
 
-Category guidance: "cupboard" covers dry goods, canned goods, oils, sauces, spices. "fruit & veg" covers all fresh produce. Use your best judgment for ambiguous items. cooking_time should be total minutes (prep + cook); estimate 30 if unknown.
+Category guidance: "cupboard" covers dry goods, canned goods, oils, sauces, spices. "fruit & veg" covers all fresh produce. cooking_time should be total minutes (prep + cook); estimate 30 if unknown.
 
 If the image(s) do not contain a recipe, return exactly: {"error": "No recipe found in image"}`
 
@@ -33,7 +32,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json()
 
-    // Normalise: accept both { images: [...] } and legacy { imageData, mediaType }
+    // Accept both { images: [...] } and legacy { imageData, mediaType }
     let images: { imageData: string; mediaType: string }[]
     if (body.images) {
       images = body.images
@@ -48,7 +47,7 @@ export async function POST(req: Request) {
     }
 
     for (const img of images) {
-      if (!SUPPORTED.includes(img.mediaType as SupportedMedia)) {
+      if (!SUPPORTED.includes(img.mediaType)) {
         return NextResponse.json(
           { error: "Unsupported format. Please use JPEG, PNG, WebP, or GIF." },
           { status: 400 },
@@ -56,30 +55,17 @@ export async function POST(req: Request) {
       }
     }
 
-    const imageBlocks: Anthropic.ImageBlockParam[] = images.map((img) => ({
-      type: "image",
-      source: {
-        type: "base64",
-        media_type: img.mediaType as SupportedMedia,
-        data: img.imageData,
-      },
-    }))
+    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" })
 
-    const message = await client.messages.create({
-      model: "claude-sonnet-4-6",
-      max_tokens: 2048,
-      messages: [
-        {
-          role: "user",
-          content: [
-            ...imageBlocks,
-            { type: "text", text: PROMPT },
-          ],
-        },
-      ],
-    })
+    const parts = [
+      ...images.map((img) => ({
+        inlineData: { mimeType: img.mediaType, data: img.imageData },
+      })),
+      { text: PROMPT },
+    ]
 
-    const raw = message.content[0].type === "text" ? message.content[0].text : ""
+    const result = await model.generateContent(parts)
+    const raw = result.response.text()
     const clean = raw.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim()
     const parsed = JSON.parse(clean)
 
