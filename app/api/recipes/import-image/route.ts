@@ -3,8 +3,6 @@ import { NextResponse } from "next/server"
 
 export const maxDuration = 60
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! })
-
 const SUPPORTED = ["image/jpeg", "image/png", "image/gif", "image/webp"]
 
 const PROMPT = `You are a recipe extraction assistant. Analyze the provided image(s) — which may be TikTok screenshots, photos of recipe cards, or screenshots of recipe webpages — and extract the recipe they contain. If multiple images are provided, combine the information from all of them into a single complete recipe.
@@ -29,6 +27,10 @@ Category guidance: "cupboard" covers dry goods, canned goods, oils, sauces, spic
 If the image(s) do not contain a recipe, return exactly: {"error": "No recipe found in image"}`
 
 export async function POST(req: Request) {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return NextResponse.json({ error: "ANTHROPIC_API_KEY is not configured" }, { status: 500 })
+  }
+  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
   try {
     const body = await req.json()
 

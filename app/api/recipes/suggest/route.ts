@@ -3,9 +3,11 @@ import { NextResponse } from "next/server"
 
 export const maxDuration = 60
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! })
-
 export async function POST(req: Request) {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return NextResponse.json({ error: "ANTHROPIC_API_KEY is not configured" }, { status: 500 })
+  }
+  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
   try {
     const { recipe, userPrompt } = await req.json()
     if (!recipe) return NextResponse.json({ error: "Missing recipe" }, { status: 400 })
