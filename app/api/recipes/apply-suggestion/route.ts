@@ -1,9 +1,9 @@
-import { GoogleGenAI } from "@google/genai"
+import Anthropic from "@anthropic-ai/sdk"
 import { NextResponse } from "next/server"
 
 export const maxDuration = 60
 
-const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_AI_API_KEY! })
+const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! })
 
 export async function POST(req: Request) {
   try {
@@ -48,12 +48,13 @@ Apply the requested change and return the complete updated recipe as valid JSON 
 
 Keep all existing content unless the user's request requires changing it. Only modify what is necessary.`
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash-lite",
-      contents: prompt,
+    const response = await anthropic.messages.create({
+      model: "claude-3-5-haiku-20241022",
+      max_tokens: 2048,
+      messages: [{ role: "user", content: prompt }],
     })
 
-    const raw = response.text ?? ""
+    const raw = response.content[0].type === "text" ? response.content[0].text : ""
     const clean = raw.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim()
     const parsed = JSON.parse(clean)
 
