@@ -1,9 +1,9 @@
-import { GoogleGenAI } from "@google/genai"
+import Anthropic from "@anthropic-ai/sdk"
 import { NextResponse } from "next/server"
 
 export const maxDuration = 60
 
-const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_AI_API_KEY! })
+const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! })
 
 export async function POST(req: Request) {
   try {
@@ -39,18 +39,18 @@ Suggest 3–5 specific, practical improvements. Only include sections where you 
 
 Keep each suggestion concise and actionable. Use markdown formatting.${userRequest}`
 
-    const response = await ai.models.generateContentStream({
-      model: "gemini-2.0-flash-lite",
-      contents: prompt,
+    const stream = anthropic.messages.stream({
+      model: "claude-3-5-haiku-20241022",
+      max_tokens: 1024,
+      messages: [{ role: "user", content: prompt }],
     })
 
-    const stream = new ReadableStream({
+    const readable = new ReadableStream({
       async start(controller) {
         const enc = new TextEncoder()
         try {
-          for await (const chunk of response) {
-            const text = chunk.text
-            if (text) controller.enqueue(enc.encode(text))
+          for await (const text of stream.textStream) {
+            controller.enqueue(enc.encode(text))
           }
         } catch (err) {
           console.error("[suggest] Stream error:", err)
@@ -61,7 +61,7 @@ Keep each suggestion concise and actionable. Use markdown formatting.${userReque
       },
     })
 
-    return new Response(stream, {
+    return new Response(readable, {
       headers: { "Content-Type": "text/plain; charset=utf-8" },
     })
   } catch (error) {

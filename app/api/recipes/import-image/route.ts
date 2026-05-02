@@ -1,9 +1,9 @@
-import { GoogleGenAI } from "@google/genai"
+import Anthropic from "@anthropic-ai/sdk"
 import { NextResponse } from "next/server"
 
 export const maxDuration = 60
 
-const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_AI_API_KEY! })
+const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! })
 
 const SUPPORTED = ["image/jpeg", "image/png", "image/gif", "image/webp"]
 
@@ -55,19 +55,25 @@ export async function POST(req: Request) {
       }
     }
 
-    const contents = [
+    const content: Anthropic.MessageParam["content"] = [
       ...images.map((img) => ({
-        inlineData: { mimeType: img.mediaType, data: img.imageData },
+        type: "image" as const,
+        source: {
+          type: "base64" as const,
+          media_type: img.mediaType as "image/jpeg" | "image/png" | "image/gif" | "image/webp",
+          data: img.imageData,
+        },
       })),
-      { text: PROMPT },
+      { type: "text" as const, text: PROMPT },
     ]
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash-lite",
-      contents,
+    const response = await anthropic.messages.create({
+      model: "claude-3-5-haiku-20241022",
+      max_tokens: 1024,
+      messages: [{ role: "user", content }],
     })
 
-    const raw = response.text ?? ""
+    const raw = response.content[0].type === "text" ? response.content[0].text : ""
     const clean = raw.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim()
     const parsed = JSON.parse(clean)
 
