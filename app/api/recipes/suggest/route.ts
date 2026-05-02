@@ -49,8 +49,13 @@ Keep each suggestion concise and actionable. Use markdown formatting.${userReque
       async start(controller) {
         const enc = new TextEncoder()
         try {
-          for await (const text of stream.textStream) {
-            controller.enqueue(enc.encode(text))
+          for await (const event of stream) {
+            if (
+              event.type === "content_block_delta" &&
+              event.delta.type === "text_delta"
+            ) {
+              controller.enqueue(enc.encode(event.delta.text))
+            }
           }
         } catch (err) {
           console.error("[suggest] Stream error:", err)

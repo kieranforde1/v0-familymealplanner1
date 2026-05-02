@@ -6,12 +6,21 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ArrowLeft, Clock, Users, ChefHat, Timer, Thermometer, Edit } from "@/components/ui/icons"
+import { Sparkles } from "@/components/icons"
+import { RecipeAiEditSheet } from "@/components/recipe-ai-edit-sheet"
 import type { Recipe } from "@/lib/types"
 
 interface CookingViewProps {
   recipe: Recipe
   onClose: () => void
   onEdit?: (recipe: Recipe) => void
+  onUpdateRecipe?: (recipeId: string, data: {
+    name: string
+    cooking_time: number
+    image: string
+    ingredients: { item: string; amount: string; category: string }[]
+    instructions: string[]
+  }) => Promise<void>
 }
 
 function scaleAmount(amount: string, multiplier: number): string {
@@ -47,9 +56,10 @@ function scaleAmount(amount: string, multiplier: number): string {
   return scaled
 }
 
-export function CookingView({ recipe, onClose, onEdit }: CookingViewProps) {
+export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: CookingViewProps) {
   const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(new Set())
   const [portions, setPortions] = useState(4)
+  const [aiEditOpen, setAiEditOpen] = useState(false)
   const basePortions = 4
 
   const toggleIngredient = (index: number) => {
@@ -76,6 +86,18 @@ export function CookingView({ recipe, onClose, onEdit }: CookingViewProps) {
   }
 
   return (
+    <>
+    {onUpdateRecipe && (
+      <RecipeAiEditSheet
+        recipe={recipe}
+        open={aiEditOpen}
+        onOpenChange={setAiEditOpen}
+        onSave={async (id, data) => {
+          await onUpdateRecipe(id, data)
+          // Reflect changes live in this view — parent will pass updated recipe
+        }}
+      />
+    )}
     <div className="fixed inset-0 bg-background z-50 overflow-auto">
       <div className="sticky top-0 bg-primary text-primary-foreground shadow-lg z-10">
         <div className="container mx-auto px-3 py-1.5">
@@ -119,12 +141,24 @@ export function CookingView({ recipe, onClose, onEdit }: CookingViewProps) {
               </div>
             </div>
             <div className="flex gap-1">
+              {onUpdateRecipe && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setAiEditOpen(true)}
+                  className="text-primary-foreground hover:bg-primary-foreground/10 h-8 w-8 p-0"
+                  title="Edit with AI"
+                >
+                  <Sparkles className="h-4 w-4" />
+                </Button>
+              )}
               {onEdit && (
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => onEdit(recipe)}
                   className="text-primary-foreground hover:bg-primary-foreground/10 h-8 w-8 p-0"
+                  title="Edit recipe"
                 >
                   <Edit size={16} />
                 </Button>
@@ -209,5 +243,6 @@ export function CookingView({ recipe, onClose, onEdit }: CookingViewProps) {
         </div>
       </div>
     </div>
+    </>
   )
 }
