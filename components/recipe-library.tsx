@@ -132,7 +132,17 @@ export function RecipeLibrary() {
       />
 
       {viewingRecipe ? (
-        <CookingView recipe={viewingRecipe} onClose={handleCloseView} />
+        <CookingView
+          recipe={viewingRecipe}
+          onClose={handleCloseView}
+          onEdit={(r) => { setEditingRecipe(r) }}
+          onUpdateRecipe={async (recipeId, data) => {
+            await updateRecipe(recipeId, data)
+            // Keep view open but reflect the update — SWR will revalidate
+            const updated = { ...viewingRecipe, ...data }
+            setViewingRecipe(updated as typeof viewingRecipe)
+          }}
+        />
       ) : (
       <div className="space-y-4">
       <div className="flex items-center justify-between">
