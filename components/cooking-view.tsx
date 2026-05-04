@@ -99,7 +99,7 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
       />
     )}
     <div className="fixed inset-0 bg-background z-50 overflow-auto">
-      <div className="sticky top-0 bg-primary text-primary-foreground shadow-lg z-10">
+      <div className="sticky top-0 bg-gradient-to-b from-primary to-primary/90 text-primary-foreground shadow-lg z-10">
         <div className="container mx-auto px-3 py-1.5">
           <div className="flex items-center justify-between">
             <Button
@@ -143,13 +143,14 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
             <div className="flex gap-1">
               {onUpdateRecipe && (
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   onClick={() => setAiEditOpen(true)}
-                  className="text-primary-foreground hover:bg-primary-foreground/10 h-8 w-8 p-0"
+                  className="bg-primary-foreground/15 border-primary-foreground/40 text-primary-foreground hover:bg-primary-foreground/25 h-8 px-2.5 gap-1.5"
                   title="Edit with AI"
                 >
-                  <Sparkles className="h-4 w-4" />
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span className="text-xs font-medium hidden sm:inline">AI Edit</span>
                 </Button>
               )}
               {onEdit && (

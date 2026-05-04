@@ -8,6 +8,7 @@ import { ImportRecipeDialog } from "@/components/import-recipe-dialog"
 import { EditRecipeDialog } from "@/components/edit-recipe-dialog"
 import { CookingView } from "@/components/cooking-view"
 import { RecipeSuggestionsSheet } from "@/components/recipe-suggestions-sheet"
+import { RecipeHistorySheet } from "@/components/recipe-history-sheet"
 import { LoadingSpinner } from "@/components/loading-spinner"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -21,6 +22,7 @@ export function RecipeLibrary() {
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null)
   const [viewingRecipe, setViewingRecipe] = useState<Recipe | null>(null)
   const [suggestingRecipe, setSuggestingRecipe] = useState<Recipe | null>(null)
+  const [historyRecipe, setHistoryRecipe] = useState<Recipe | null>(null)
 
   const [searchQuery, setSearchQuery] = useState("")
   const [cookingTimeFilter, setCookingTimeFilter] = useState<string>("all")
@@ -131,16 +133,32 @@ export function RecipeLibrary() {
         onUpdateRecipe={async (recipeId, data) => { await updateRecipe(recipeId, data); setSuggestingRecipe(null) }}
       />
 
+      <RecipeHistorySheet
+        recipe={historyRecipe}
+        open={!!historyRecipe}
+        onOpenChange={(open) => { if (!open) setHistoryRecipe(null) }}
+        onRestore={(restored) => {
+          // Update SWR cache and any open cooking view
+          updateRecipe(restored.id, {
+            name: restored.name,
+            cooking_time: restored.cooking_time,
+            image: restored.image,
+            ingredients: restored.ingredients.map((i) => ({ item: i.item, amount: i.amount, category: i.category })),
+            instructions: restored.instructions.map((i: any) => i.instruction ?? i),
+          })
+          setHistoryRecipe(null)
+        }}
+      />
+
       {viewingRecipe ? (
         <CookingView
           recipe={viewingRecipe}
           onClose={handleCloseView}
           onEdit={(r) => { setEditingRecipe(r) }}
           onUpdateRecipe={async (recipeId, data) => {
-            await updateRecipe(recipeId, data)
-            // Keep view open but reflect the update — SWR will revalidate
-            const updated = { ...viewingRecipe, ...data }
-            setViewingRecipe(updated as typeof viewingRecipe)
+            // Use the server response which has proper Instruction[] objects
+            const updated = await updateRecipe(recipeId, data)
+            if (updated) setViewingRecipe(updated)
           }}
         />
       ) : (
@@ -338,6 +356,7 @@ export function RecipeLibrary() {
                 onEdit={setEditingRecipe}
                 onSelect={setViewingRecipe}
                 onSuggest={setSuggestingRecipe}
+                onHistory={setHistoryRecipe}
                 onRatingChange={updateRating}
                 showActions={true}
               />

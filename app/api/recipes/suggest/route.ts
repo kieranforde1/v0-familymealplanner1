@@ -13,66 +13,63 @@ export async function POST(req: Request) {
     if (!recipe) return NextResponse.json({ error: "Missing recipe" }, { status: 400 })
 
     const ingredientList = recipe.ingredients
-      .map((i: any) => `${i.amount} ${i.item}`)
-      .join(", ")
+      .map((i: any) => `${i.amount} ${i.item} (${i.category})`)
+      .join("\n")
 
     const instructionList = recipe.instructions
       .map((inst: any, idx: number) => `${idx + 1}. ${inst.instruction ?? inst}`)
       .join("\n")
 
-    const userRequest = userPrompt ? `\n\nThe user has also asked: "${userPrompt}". Incorporate this into your suggestions.` : ""
+    const userRequest = userPrompt
+      ? `\n\nThe user has specifically requested: "${userPrompt}". Make sure one suggestion directly addresses this.`
+      : ""
 
-    const prompt = `You are a helpful cooking assistant reviewing a family recipe. Here is the recipe:
+    const prompt = `You are a helpful cooking assistant. Here is a recipe:
 
 **${recipe.name}**
 Cooking time: ${recipe.cooking_time} minutes
-Ingredients: ${ingredientList}
+Image emoji: ${recipe.image}
+
+Ingredients:
+${ingredientList}
 
 Instructions:
 ${instructionList}
 
-Suggest 3–5 specific, practical improvements. Only include sections where you have genuine suggestions:
+Generate exactly 3 specific, actionable improvements to this recipe. Each must be a complete, ready-to-save version of the recipe — not just advice. Return ONLY valid JSON (no markdown fences, no explanation) as an array of exactly 3 objects with this shape:
 
-- **Technique** – better methods, timing tips, equipment
-- **Flavour** – seasoning, balance, complementary ingredients
-- **Efficiency** – prep shortcuts, make-ahead steps, batch cooking
-- **Substitutions** – healthier swaps or useful alternatives
-- **Serving** – presentation, pairings, portions
+[
+  {
+    "title": "Short improvement label, e.g. Make it vegetarian",
+    "summary": "One sentence explaining what changes and why it's better",
+    "name": "updated recipe name if changed, otherwise same",
+    "cooking_time": 30,
+    "image": "${recipe.image}",
+    "ingredients": [
+      { "item": "ingredient name", "amount": "quantity and unit", "category": "fruit & veg | meat | dairy | cupboard | bread | freezer" }
+    ],
+    "instructions": ["step 1", "step 2"]
+  }
+]
 
-Keep each suggestion concise and actionable. Use markdown formatting.${userRequest}`
+Focus suggestions on: healthier swaps, quicker prep, bolder flavour, or dietary adaptations. Each suggestion must be distinct. Keep the same image emoji unless you're renaming the dish entirely.${userRequest}`
 
-    const stream = anthropic.messages.stream({
+    const response = await anthropic.messages.create({
       model: "claude-haiku-4-5-20251001",
-      max_tokens: 1024,
+      max_tokens: 4096,
       messages: [{ role: "user", content: prompt }],
     })
 
-    const readable = new ReadableStream({
-      async start(controller) {
-        const enc = new TextEncoder()
-        try {
-          for await (const event of stream) {
-            if (
-              event.type === "content_block_delta" &&
-              event.delta.type === "text_delta"
-            ) {
-              controller.enqueue(enc.encode(event.delta.text))
-            }
-          }
-        } catch (err) {
-          console.error("[suggest] Stream error:", err)
-          controller.error(err)
-        } finally {
-          controller.close()
-        }
-      },
-    })
+    const raw = response.content[0].type === "text" ? response.content[0].text : ""
+    const clean = raw.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim()
+    const parsed = JSON.parse(clean)
 
-    return new Response(readable, {
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
-    })
+    return NextResponse.json({ data: parsed })
   } catch (error) {
-    console.error("[v0] Error generating suggestions:", error)
+    console.error("[suggest] Error:", error)
+    if (error instanceof SyntaxError) {
+      return NextResponse.json({ error: "Couldn't parse suggestions. Please try again." }, { status: 422 })
+    }
     const message = error instanceof Error ? error.message : "Failed to generate suggestions"
     return NextResponse.json({ error: message }, { status: 500 })
   }

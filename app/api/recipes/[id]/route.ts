@@ -7,6 +7,39 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const { name, cooking_time, image, ingredients, instructions } = body
     const { id: recipeId } = await params
 
+    // Snapshot current recipe before overwriting (for version history)
+    const { data: currentRecipe } = await supabaseAdmin
+      .from("recipes")
+      .select(`*, ingredients(*), instructions(*)`)
+      .eq("id", recipeId)
+      .single()
+
+    if (currentRecipe) {
+      const snapshot = {
+        name: currentRecipe.name,
+        cooking_time: currentRecipe.cooking_time,
+        image: currentRecipe.image,
+        ingredients: currentRecipe.ingredients.map((i: any) => ({
+          item: i.item, amount: i.amount, category: i.category,
+        })),
+        instructions: currentRecipe.instructions
+          .sort((a: any, b: any) => a.step_number - b.step_number)
+          .map((i: any) => i.instruction),
+      }
+      // Insert version snapshot (ignore error — history is best-effort)
+      await supabaseAdmin.from("recipe_versions").insert({ recipe_id: recipeId, snapshot })
+      // Prune to last 10 versions
+      const { data: versions } = await supabaseAdmin
+        .from("recipe_versions")
+        .select("id, created_at")
+        .eq("recipe_id", recipeId)
+        .order("created_at", { ascending: false })
+      if (versions && versions.length > 10) {
+        const toDelete = versions.slice(10).map((v: any) => v.id)
+        await supabaseAdmin.from("recipe_versions").delete().in("id", toDelete)
+      }
+    }
+
     // Update recipe
     const { error: recipeError } = await supabaseAdmin
       .from("recipes")

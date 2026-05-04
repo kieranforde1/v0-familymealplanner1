@@ -4,7 +4,6 @@ import { Inter } from "next/font/google"
 import { Toaster } from "@/components/toaster"
 import { Suspense } from "react"
 import "./globals.css"
-import { PinProtectionWrapper } from "@/components/pin-protection-wrapper"
 
 const inter = Inter({
   subsets: ["latin"],
@@ -26,7 +25,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={`font-sans ${inter.variable} antialiased`}>
         <Suspense fallback={null}>
-          <PinProtectionWrapper>{children}</PinProtectionWrapper>
+          {children}
           <Toaster />
         </Suspense>
       </body>

@@ -1,10 +1,9 @@
 "use client"
 
 import type { Recipe } from "@/lib/types"
-import { Card, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Clock, Trash2, Edit, ChefHat, Sparkles } from "@/components/ui/icons"
+import { Clock, Trash2, Edit, ChefHat, Sparkles, History } from "@/components/ui/icons"
 import { isSlowCookerRecipe } from "@/lib/utils/recipe-utils"
 import { StarRating } from "@/components/star-rating"
 
@@ -15,12 +14,12 @@ interface RecipeCardProps {
   onSelect?: (recipe: Recipe) => void
   onChefMode?: (recipe: Recipe) => void
   onSuggest?: (recipe: Recipe) => void
+  onHistory?: (recipe: Recipe) => void
   onRatingChange?: (recipeId: string, rating: number | null) => void
   isSelected?: boolean
   showActions?: boolean
 }
 
-// <CHANGE> Reduced recipe card padding from p-3 to p-2
 export function RecipeCard({
   recipe,
   onDelete,
@@ -28,6 +27,7 @@ export function RecipeCard({
   onSelect,
   onChefMode,
   onSuggest,
+  onHistory,
   onRatingChange,
   isSelected = false,
   showActions = true,
@@ -36,85 +36,99 @@ export function RecipeCard({
 
   return (
     <Card
-      className={`cursor-pointer transition-all hover:shadow-md ${
-        isSelected ? "ring-2 ring-primary bg-primary/5" : ""
+      className={`cursor-pointer transition-all duration-150 hover:shadow-md hover:scale-[1.01] border-0 shadow-sm ${
+        isSelected ? "ring-2 ring-primary bg-primary/5" : "bg-card"
       }`}
       onClick={() => onSelect?.(recipe)}
     >
-      <CardHeader className="p-2">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl leading-none">{recipe.image}</span>
-            <CardTitle className="text-sm font-semibold leading-tight line-clamp-2">{recipe.name}</CardTitle>
+      <CardHeader className="p-3">
+        {/* Top row: emoji block + title + action icons */}
+        <div className="flex items-start gap-3">
+          {/* Emoji block */}
+          <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-2xl leading-none">
+            {recipe.image}
           </div>
+
+          {/* Title + meta */}
+          <div className="flex-1 min-w-0">
+            <h3 className="font-semibold text-sm leading-tight line-clamp-2 text-foreground">
+              {recipe.name}
+            </h3>
+            <div className="flex items-center gap-2 mt-1">
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Clock size={12} />
+                {recipe.cooking_time}m
+              </span>
+              {isSlowCooker && (
+                <span className="text-xs text-muted-foreground">🍲 Slow cooker</span>
+              )}
+              {recipe.times_planned > 0 && (
+                <span className="text-xs text-muted-foreground">·  {recipe.times_planned}x planned</span>
+              )}
+            </div>
+          </div>
+
+          {/* Action icons */}
           {showActions && (
-            <div className="flex gap-1 flex-shrink-0">
+            <div className="flex gap-0.5 flex-shrink-0 -mt-0.5">
+              {onHistory && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => { e.stopPropagation(); onHistory(recipe) }}
+                  className="text-muted-foreground hover:text-primary h-7 w-7 p-0"
+                  title="Version history"
+                >
+                  <History size={13} />
+                </Button>
+              )}
               {onEdit && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onEdit(recipe)
-                  }}
+                  onClick={(e) => { e.stopPropagation(); onEdit(recipe) }}
                   className="text-muted-foreground hover:text-primary h-7 w-7 p-0"
+                  title="Edit recipe"
                 >
-                  <Edit size={14} />
+                  <Edit size={13} />
                 </Button>
               )}
               {onDelete && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onDelete(recipe.id)
-                  }}
+                  onClick={(e) => { e.stopPropagation(); onDelete(recipe.id) }}
                   className="text-muted-foreground hover:text-destructive h-7 w-7 p-0"
+                  title="Delete recipe"
                 >
-                  <Trash2 size={14} />
+                  <Trash2 size={13} />
                 </Button>
               )}
             </div>
           )}
         </div>
-        <div className="flex items-center justify-between mt-1.5">
-          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <Clock size={14} />
-            <span>{recipe.cooking_time} min</span>
-          </div>
-          {isSlowCooker && (
-            <Badge variant="secondary" className="text-xs px-2 py-0.5 h-5">
-              🍲 Slow Cooker
-            </Badge>
-          )}
-        </div>
-        <div className="flex items-center justify-between mt-1.5">
+
+        {/* Star rating */}
+        <div className="mt-2">
           <StarRating
             rating={recipe.rating}
             onRatingChange={onRatingChange ? (rating) => onRatingChange(recipe.id, rating) : undefined}
             readonly={!onRatingChange}
             size="sm"
           />
-          {recipe.times_planned > 0 && (
-            <span className="text-xs text-muted-foreground">
-              Planned {recipe.times_planned}x
-            </span>
-          )}
         </div>
+
+        {/* Action buttons */}
         {(onChefMode || onSuggest) && (
-          <div className={`mt-1.5 flex gap-1.5 ${onChefMode && onSuggest ? "" : ""}`}>
+          <div className="mt-2 flex gap-1.5">
             {onChefMode && (
               <Button
                 variant="default"
                 size="sm"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onChefMode(recipe)
-                }}
-                className={`h-8 text-xs ${onSuggest ? "flex-1" : "w-full"}`}
+                onClick={(e) => { e.stopPropagation(); onChefMode(recipe) }}
+                className={`h-8 text-xs font-medium ${onSuggest ? "flex-1" : "w-full"}`}
               >
-                <ChefHat size={14} className="mr-1" />
+                <ChefHat size={13} className="mr-1.5" />
                 Start cooking
               </Button>
             )}
@@ -122,14 +136,11 @@ export function RecipeCard({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onSuggest(recipe)
-                }}
-                className={`h-8 text-xs ${onChefMode ? "flex-shrink-0 px-2" : "w-full"}`}
+                onClick={(e) => { e.stopPropagation(); onSuggest(recipe) }}
+                className={`h-8 text-xs font-medium border-primary/30 text-primary hover:bg-primary/5 ${onChefMode ? "flex-shrink-0 px-3" : "w-full"}`}
                 title="Get AI suggestions"
               >
-                <Sparkles size={14} className={onChefMode ? "" : "mr-1"} />
+                <Sparkles size={13} className={onChefMode ? "" : "mr-1.5"} />
                 {!onChefMode && "Suggest improvements"}
               </Button>
             )}
