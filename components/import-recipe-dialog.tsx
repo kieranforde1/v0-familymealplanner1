@@ -841,7 +841,6 @@ Instructions:
               </Button>
             )}
           </TabsContent>
-        </Tabs>
 
           <TabsContent value="manual" className="space-y-4">
             <form onSubmit={handleManualSubmit} className="space-y-5">
@@ -981,6 +980,7 @@ Instructions:
               </div>
             </form>
           </TabsContent>
+        </Tabs>
 
         {/* Single recipe preview section - existing code unchanged */}
         {parsedRecipe && activeTab !== "batch" && (
