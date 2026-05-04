@@ -396,8 +396,8 @@ export function WeeklyPlanning() {
         recipe={cookingRecipe}
         onClose={() => setCookingRecipe(null)}
         onUpdateRecipe={async (recipeId, data) => {
-          await updateRecipe(recipeId, data)
-          setCookingRecipe((prev) => prev ? { ...prev, ...data } : prev)
+          const updated = await updateRecipe(recipeId, data)
+          if (updated) setCookingRecipe(updated)
         }}
       />
     )

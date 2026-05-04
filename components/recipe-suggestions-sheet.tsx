@@ -1,12 +1,22 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect } from "react"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Sparkles } from "@/components/icons"
 import type { Recipe } from "@/lib/types"
+
+interface Suggestion {
+  title: string
+  summary: string
+  name: string
+  cooking_time: number
+  image: string
+  ingredients: { item: string; amount: string; category: string }[]
+  instructions: string[]
+}
 
 interface RecipeSuggestionsSheetProps {
   recipe: Recipe | null
@@ -21,230 +31,206 @@ interface RecipeSuggestionsSheetProps {
   }) => Promise<void>
 }
 
-function renderMarkdown(text: string) {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/^- /gm, "• ")
-    .replace(/\n{2,}/g, "</p><p>")
-    .replace(/\n/g, "<br />")
-}
-
-function diffSummary(original: Recipe, updated: { ingredients: any[]; instructions: string[] }) {
+function diffSummary(original: Recipe, updated: Suggestion) {
   const origItems = new Set(original.ingredients.map((i) => i.item.toLowerCase()))
-  const newItems = new Set(updated.ingredients.map((i: any) => i.item.toLowerCase()))
-  const added = updated.ingredients.filter((i: any) => !origItems.has(i.item.toLowerCase()))
+  const newItems = new Set(updated.ingredients.map((i) => i.item.toLowerCase()))
+  const added = updated.ingredients.filter((i) => !origItems.has(i.item.toLowerCase()))
   const removed = original.ingredients.filter((i) => !newItems.has(i.item.toLowerCase()))
-  const stepsChanged = updated.instructions.length !== original.instructions.length ||
-    updated.instructions.some((s: string, i: number) => {
-      const orig = original.instructions[i]
-      return orig ? s !== (orig as any).instruction && s !== (orig as any) : true
-    })
+  const stepsChanged = updated.instructions.length !== original.instructions.length
   return { added, removed, stepsChanged, stepsCount: updated.instructions.length }
 }
 
 export function RecipeSuggestionsSheet({ recipe, open, onOpenChange, onUpdateRecipe }: RecipeSuggestionsSheetProps) {
-  const [suggestions, setSuggestions] = useState("")
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [fetchCount, setFetchCount] = useState(0)
-  const [userPrompt, setUserPrompt] = useState("")
-  const [pendingUpdate, setPendingUpdate] = useState<any>(null)
-  const [previewLoading, setPreviewLoading] = useState(false)
-  const [applyLoading, setApplyLoading] = useState(false)
-  const [previewError, setPreviewError] = useState<string | null>(null)
-  const scrollRef = useRef<HTMLDivElement>(null)
+  const [customPrompt, setCustomPrompt] = useState("")
+  const [applyingIndex, setApplyingIndex] = useState<number | null>(null)
+  const [customLoading, setCustomLoading] = useState(false)
+  const [customError, setCustomError] = useState<string | null>(null)
 
-  // Reset state when sheet closes
-  useEffect(() => {
-    if (!open) {
-      setPendingUpdate(null)
-      setPreviewError(null)
-      setUserPrompt("")
-    }
-  }, [open])
-
+  // Fetch suggestions when sheet opens
   useEffect(() => {
     if (!open || !recipe) return
-    setSuggestions("")
+    setSuggestions([])
     setError(null)
     setLoading(true)
-
-    const controller = new AbortController()
 
     fetch("/api/recipes/suggest", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ recipe, userPrompt: userPrompt || undefined }),
-      signal: controller.signal,
+      body: JSON.stringify({ recipe }),
     })
       .then(async (res) => {
-        if (!res.ok) {
-          const json = await res.json().catch(() => ({}))
-          throw new Error(json.error ?? "Failed to get suggestions")
-        }
-        const reader = res.body!.getReader()
-        const dec = new TextDecoder()
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-          setSuggestions((prev) => prev + dec.decode(value))
-          if (scrollRef.current) {
-            scrollRef.current.scrollTop = scrollRef.current.scrollHeight
-          }
-        }
+        const json = await res.json()
+        if (!res.ok || json.error) throw new Error(json.error ?? "Failed to get suggestions")
+        setSuggestions(json.data)
       })
       .catch((err) => {
-        if (err.name !== "AbortError") {
-          console.error("[suggestions]", err)
-          setError(err.message ?? "Couldn't load suggestions. Please try again.")
-        }
+        console.error("[suggestions]", err)
+        setError(err.message ?? "Couldn't load suggestions. Please try again.")
       })
       .finally(() => setLoading(false))
+  }, [open, recipe])
 
-    return () => controller.abort()
-  }, [open, recipe, fetchCount])
-
-  const handlePreviewChanges = async () => {
-    if (!recipe || !userPrompt.trim()) return
-    setPreviewLoading(true)
-    setPreviewError(null)
-    setPendingUpdate(null)
-    try {
-      const res = await fetch("/api/recipes/apply-suggestion", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipe, userPrompt }),
-      })
-      const json = await res.json()
-      if (!res.ok || json.error) throw new Error(json.error ?? "Failed to preview changes")
-      setPendingUpdate(json.data)
-    } catch (err) {
-      setPreviewError(err instanceof Error ? err.message : "Failed to preview changes")
-    } finally {
-      setPreviewLoading(false)
+  // Reset on close
+  useEffect(() => {
+    if (!open) {
+      setCustomPrompt("")
+      setCustomError(null)
     }
-  }
+  }, [open])
 
-  const handleApply = async () => {
-    if (!recipe || !pendingUpdate || !onUpdateRecipe) return
-    setApplyLoading(true)
+  const handleApply = async (suggestion: Suggestion, index: number) => {
+    if (!recipe || !onUpdateRecipe) return
+    setApplyingIndex(index)
     try {
-      await onUpdateRecipe(recipe.id, pendingUpdate)
+      await onUpdateRecipe(recipe.id, suggestion)
       onOpenChange(false)
     } catch (err) {
-      setPreviewError(err instanceof Error ? err.message : "Failed to update recipe")
+      console.error("[suggestions] apply error", err)
     } finally {
-      setApplyLoading(false)
+      setApplyingIndex(null)
     }
   }
 
-  const diff = recipe && pendingUpdate ? diffSummary(recipe, pendingUpdate) : null
+  const handleCustomRequest = async () => {
+    if (!recipe || !customPrompt.trim()) return
+    setCustomLoading(true)
+    setCustomError(null)
+    try {
+      const res = await fetch("/api/recipes/suggest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipe, userPrompt: customPrompt }),
+      })
+      const json = await res.json()
+      if (!res.ok || json.error) throw new Error(json.error ?? "Failed to get suggestion")
+      // Replace suggestions with the custom result
+      setSuggestions(json.data)
+      setCustomPrompt("")
+    } catch (err) {
+      setCustomError(err instanceof Error ? err.message : "Failed to generate suggestion")
+    } finally {
+      setCustomLoading(false)
+    }
+  }
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="h-[85vh] flex flex-col rounded-t-2xl px-0">
-        <SheetHeader className="px-6 pb-2 border-b flex-shrink-0">
+        <SheetHeader className="px-6 pb-3 border-b flex-shrink-0">
           <SheetTitle className="flex items-center gap-2 text-left">
             <Sparkles className="h-5 w-5 text-primary" />
-            Suggestions for {recipe?.name}
+            Improve {recipe?.name}
           </SheetTitle>
         </SheetHeader>
 
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
-          {loading && suggestions === "" && (
-            <div className="flex flex-col items-center justify-center gap-3 h-32 text-muted-foreground">
-              <div className="h-7 w-7 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-              <p className="text-sm">Reviewing recipe…</p>
+        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
+          {/* Loading skeleton */}
+          {loading && (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="rounded-xl border p-4 space-y-2 animate-pulse">
+                  <div className="h-4 bg-muted rounded w-1/3" />
+                  <div className="h-3 bg-muted rounded w-3/4" />
+                  <div className="flex gap-1.5 pt-1">
+                    <div className="h-5 bg-muted rounded-full w-16" />
+                    <div className="h-5 bg-muted rounded-full w-20" />
+                  </div>
+                </div>
+              ))}
             </div>
           )}
 
-          {error && (
+          {/* Error state */}
+          {error && !loading && (
             <div className="text-sm text-destructive text-center py-8">{error}</div>
           )}
 
-          {suggestions && (
-            <div
-              className="prose prose-sm max-w-none text-foreground leading-relaxed space-y-3"
-              dangerouslySetInnerHTML={{ __html: `<p>${renderMarkdown(suggestions)}</p>` }}
-            />
-          )}
+          {/* Suggestion cards */}
+          {!loading && suggestions.map((suggestion, index) => {
+            const diff = recipe ? diffSummary(recipe, suggestion) : null
+            const isApplying = applyingIndex === index
+            return (
+              <div
+                key={index}
+                className="rounded-xl border bg-card p-4 space-y-3 shadow-sm"
+              >
+                <div>
+                  <p className="font-semibold text-sm">{suggestion.title}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{suggestion.summary}</p>
+                </div>
 
-          {/* Pending update preview */}
-          {pendingUpdate && diff && (
-            <div className="border rounded-xl p-4 space-y-3 bg-muted/40">
-              <p className="text-sm font-semibold">Proposed changes</p>
-              <div className="flex flex-wrap gap-2">
-                {diff.added.map((i: any) => (
-                  <Badge key={i.item} variant="default" className="bg-green-600 hover:bg-green-700 text-xs">
-                    + {i.item}
-                  </Badge>
-                ))}
-                {diff.removed.map((i) => (
-                  <Badge key={i.item} variant="destructive" className="text-xs">
-                    − {i.item}
-                  </Badge>
-                ))}
-                {diff.stepsChanged && (
-                  <Badge variant="secondary" className="text-xs">
-                    {diff.stepsCount} steps
-                  </Badge>
+                {diff && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {diff.added.map((i) => (
+                      <Badge key={i.item} className="bg-green-600 hover:bg-green-700 text-xs font-normal">
+                        + {i.item}
+                      </Badge>
+                    ))}
+                    {diff.removed.map((i) => (
+                      <Badge key={i.item} variant="destructive" className="text-xs font-normal">
+                        − {i.item}
+                      </Badge>
+                    ))}
+                    {diff.stepsChanged && (
+                      <Badge variant="secondary" className="text-xs font-normal">
+                        {diff.stepsCount} steps
+                      </Badge>
+                    )}
+                    {diff.added.length === 0 && diff.removed.length === 0 && !diff.stepsChanged && (
+                      <span className="text-xs text-muted-foreground">Minor wording updates</span>
+                    )}
+                  </div>
                 )}
-                {diff.added.length === 0 && diff.removed.length === 0 && !diff.stepsChanged && (
-                  <span className="text-sm text-muted-foreground">Minor wording updates only</span>
+
+                {onUpdateRecipe && (
+                  <Button
+                    size="sm"
+                    className="w-full h-8"
+                    onClick={() => handleApply(suggestion, index)}
+                    disabled={isApplying || applyingIndex !== null}
+                  >
+                    {isApplying ? (
+                      <>
+                        <div className="h-3.5 w-3.5 mr-2 animate-spin rounded-full border-2 border-background border-t-transparent" />
+                        Applying…
+                      </>
+                    ) : (
+                      "Apply this change"
+                    )}
+                  </Button>
                 )}
               </div>
-              {previewError && <p className="text-xs text-destructive">{previewError}</p>}
-              <div className="flex gap-2">
-                <Button size="sm" onClick={handleApply} disabled={applyLoading} className="flex-1">
-                  {applyLoading ? "Applying…" : "Apply to recipe"}
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => setPendingUpdate(null)} disabled={applyLoading}>
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          )}
+            )
+          })}
         </div>
 
-        {/* Prompt + actions footer */}
-        <div className="px-6 pb-6 pt-3 border-t flex-shrink-0 space-y-3">
-          <Textarea
-            placeholder="Request a specific change, e.g. 'add a side of fries' or 'make it vegetarian'…"
-            value={userPrompt}
-            onChange={(e) => setUserPrompt(e.target.value)}
-            className="min-h-[72px] resize-none text-sm"
-          />
+        {/* Custom request footer */}
+        <div className="px-6 pb-6 pt-3 border-t flex-shrink-0 space-y-2">
           <div className="flex gap-2">
-            {!loading && (
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => { setPendingUpdate(null); setFetchCount((c) => c + 1) }}
-              >
-                <Sparkles className="h-4 w-4 mr-2" />
-                {suggestions ? "Regenerate" : "Get suggestions"}
-              </Button>
-            )}
-            {onUpdateRecipe && userPrompt.trim() && !pendingUpdate && (
-              <Button
-                className="flex-1"
-                onClick={handlePreviewChanges}
-                disabled={previewLoading}
-              >
-                {previewLoading ? (
-                  <>
-                    <div className="h-4 w-4 mr-2 animate-spin rounded-full border-2 border-background border-t-transparent" />
-                    Previewing…
-                  </>
-                ) : (
-                  "Preview changes"
-                )}
-              </Button>
-            )}
+            <Textarea
+              placeholder="Request a specific change… e.g. 'make it gluten-free'"
+              value={customPrompt}
+              onChange={(e) => { setCustomPrompt(e.target.value); setCustomError(null) }}
+              className="min-h-[44px] max-h-[88px] resize-none text-sm"
+              rows={1}
+            />
+            <Button
+              size="sm"
+              onClick={handleCustomRequest}
+              disabled={!customPrompt.trim() || customLoading || loading}
+              className="flex-shrink-0 self-end h-9 px-3"
+            >
+              {customLoading ? (
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-background border-t-transparent" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+            </Button>
           </div>
-          {previewError && !pendingUpdate && (
-            <p className="text-xs text-destructive">{previewError}</p>
-          )}
+          {customError && <p className="text-xs text-destructive">{customError}</p>}
         </div>
       </SheetContent>
     </Sheet>
