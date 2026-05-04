@@ -143,10 +143,9 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
             <div className="flex gap-1">
               {onUpdateRecipe && (
                 <Button
-                  variant="outline"
                   size="sm"
                   onClick={() => setAiEditOpen(true)}
-                  className="bg-primary-foreground/15 border-primary-foreground/40 text-primary-foreground hover:bg-primary-foreground/25 h-8 px-2.5 gap-1.5"
+                  className="bg-accent text-accent-foreground hover:bg-accent/90 border-0 h-8 px-2.5 gap-1.5 shadow-sm"
                   title="Edit with AI"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
