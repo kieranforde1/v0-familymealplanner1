@@ -1,20 +1,37 @@
 "use client"
 
 import { useState, useMemo } from "react"
+import dynamic from "next/dynamic"
 import { useRecipes } from "@/lib/hooks/use-recipes"
 import { usePantry } from "@/lib/hooks/use-pantry"
 import { RecipeCard } from "@/components/recipe-card"
-import { ImportRecipeDialog } from "@/components/import-recipe-dialog"
-import { EditRecipeDialog } from "@/components/edit-recipe-dialog"
-import { CookingView } from "@/components/cooking-view"
-import { RecipeSuggestionsSheet } from "@/components/recipe-suggestions-sheet"
-import { RecipeHistorySheet } from "@/components/recipe-history-sheet"
 import { LoadingSpinner } from "@/components/loading-spinner"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import type { Recipe } from "@/lib/types"
 import { getRecipePantryMatch } from "@/lib/utils/ingredient-matcher"
+
+const ImportRecipeDialog = dynamic(
+  () => import("@/components/import-recipe-dialog").then((m) => m.ImportRecipeDialog),
+  { ssr: false, loading: () => null }
+)
+const EditRecipeDialog = dynamic(
+  () => import("@/components/edit-recipe-dialog").then((m) => m.EditRecipeDialog),
+  { ssr: false, loading: () => null }
+)
+const CookingView = dynamic(
+  () => import("@/components/cooking-view").then((m) => m.CookingView),
+  { ssr: false, loading: () => null }
+)
+const RecipeSuggestionsSheet = dynamic(
+  () => import("@/components/recipe-suggestions-sheet").then((m) => m.RecipeSuggestionsSheet),
+  { ssr: false, loading: () => null }
+)
+const RecipeHistorySheet = dynamic(
+  () => import("@/components/recipe-history-sheet").then((m) => m.RecipeHistorySheet),
+  { ssr: false, loading: () => null }
+)
 
 export function RecipeLibrary() {
   const { recipes, loading, error, addRecipe, updateRecipe, deleteRecipe, updateRating } = useRecipes()
