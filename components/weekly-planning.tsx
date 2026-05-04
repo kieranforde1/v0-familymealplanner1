@@ -27,7 +27,7 @@ const formatDate = (date: Date) => {
 }
 
 export function WeeklyPlanning() {
-  const { recipes, loading: recipesLoading, incrementTimesPlanned } = useRecipes()
+  const { recipes, loading: recipesLoading, incrementTimesPlanned, updateRecipe } = useRecipes()
   const { pantryItems } = usePantry()
   const {
     shoppingLists,
@@ -391,7 +391,16 @@ export function WeeklyPlanning() {
   )
 
   if (cookingRecipe) {
-    return <CookingView recipe={cookingRecipe} onClose={() => setCookingRecipe(null)} />
+    return (
+      <CookingView
+        recipe={cookingRecipe}
+        onClose={() => setCookingRecipe(null)}
+        onUpdateRecipe={async (recipeId, data) => {
+          await updateRecipe(recipeId, data)
+          setCookingRecipe((prev) => prev ? { ...prev, ...data } : prev)
+        }}
+      />
+    )
   }
 
   if (loading) return <LoadingSpinner />
