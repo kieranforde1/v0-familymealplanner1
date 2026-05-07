@@ -84,9 +84,14 @@ for (const [canonical, aliases] of Object.entries(INGREDIENT_ALIASES)) {
  * Normalize an ingredient name to its canonical form
  */
 export function normalizeIngredient(ingredient: string): string {
-  const cleaned = ingredient
-    .toLowerCase()
-    .trim()
+  const lower = ingredient.toLowerCase().trim()
+
+  // Check alias map FIRST so "canned tomatoes" → "canned tomatoes" (its own canonical),
+  // not "tomatoes" → "tomato" (which would false-match fresh "tomato").
+  const directAlias = ALIAS_TO_CANONICAL.get(lower)
+  if (directAlias) return directAlias
+
+  const cleaned = lower
     // Remove common prefixes/suffixes
     .replace(/^(fresh|dried|frozen|canned|tinned|chopped|diced|sliced|minced|ground|grated|shredded)\s+/g, "")
     .replace(/\s+(fresh|dried|frozen|optional|to taste)$/g, "")
