@@ -169,6 +169,7 @@ export function RecipeLibrary() {
 
       {viewingRecipe ? (
         <CookingView
+          key={viewingRecipe.id}
           recipe={viewingRecipe}
           onClose={handleCloseView}
           onEdit={(r) => { setEditingRecipe(r) }}

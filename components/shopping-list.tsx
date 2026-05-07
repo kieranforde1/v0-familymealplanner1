@@ -33,7 +33,7 @@ export function ShoppingList() {
   } = usePantry()
   const [newPantryItem, setNewPantryItem] = useState("")
   const [isAddingPantryItem, setIsAddingPantryItem] = useState(false)
-  const [showPantryItems, setShowPantryItems] = useState(false)
+  const [showPantryItems, setShowPantryItems] = useState(true)
   const [cartItemsArray, setCartItemsArray] = useLocalStorage<string[]>("meal-planner-cart-items", [])
   const [cartItems, setCartItems] = useState<Set<string>>(new Set(cartItemsArray))
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null)
@@ -376,12 +376,12 @@ export function ShoppingList() {
                                 />
                                 <div className="flex-1 min-w-0">
                                   <div
-                                    className={`font-medium text-sm ${cartItems.has(item.item) ? "line-through text-muted-foreground" : ""}`}
+                                    className={`font-medium text-sm ${(cartItems.has(item.item) || isPantryItem(item.item)) ? "line-through text-muted-foreground" : ""}`}
                                   >
                                     {item.item}
                                   </div>
                                   <div
-                                    className={`text-xs text-muted-foreground ${cartItems.has(item.item) ? "line-through" : ""}`}
+                                    className={`text-xs text-muted-foreground ${(cartItems.has(item.item) || isPantryItem(item.item)) ? "line-through" : ""}`}
                                   >
                                     {item.amount}
                                   </div>

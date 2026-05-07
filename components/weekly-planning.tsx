@@ -18,6 +18,184 @@ import { ChefHat } from "@/components/ui/icons"
 import { cn } from "@/lib/utils"
 import type { Recipe } from "@/lib/types"
 
+interface RecipeLibrarySidebarProps {
+  searchQuery: string
+  setSearchQuery: (q: string) => void
+  cookingTimeFilter: string
+  setCookingTimeFilter: (v: string) => void
+  proteinFilter: string
+  setProteinFilter: (v: string) => void
+  ratingFilter: string
+  setRatingFilter: (v: string) => void
+  popularityFilter: string
+  setPopularityFilter: (v: string) => void
+  pantryFilter: string
+  setPantryFilter: (v: string) => void
+  filteredRecipes: Recipe[]
+  totalRecipes: number
+  isRecipeSelected: (id: string) => boolean
+  handleAddRecipe: (recipe: Recipe) => void
+}
+
+function RecipeLibrarySidebar({
+  searchQuery,
+  setSearchQuery,
+  cookingTimeFilter,
+  setCookingTimeFilter,
+  proteinFilter,
+  setProteinFilter,
+  ratingFilter,
+  setRatingFilter,
+  popularityFilter,
+  setPopularityFilter,
+  pantryFilter,
+  setPantryFilter,
+  filteredRecipes,
+  totalRecipes,
+  isRecipeSelected,
+  handleAddRecipe,
+}: RecipeLibrarySidebarProps) {
+  return (
+    <div className="flex flex-col h-full">
+      <div className="p-2 border-b flex-shrink-0">
+        <div className="relative mb-2">
+          <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">🔍</span>
+          <Input
+            placeholder="Search recipes..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-0.5 block">Cooking Time</label>
+            <select
+              value={cookingTimeFilter}
+              onChange={(e) => setCookingTimeFilter(e.target.value)}
+              className="w-full py-1 px-2 text-xs border rounded-md bg-background"
+            >
+              <option value="all">All times</option>
+              <option value="quick">Quick (&lt;20 min)</option>
+              <option value="medium">Medium (20-45 min)</option>
+              <option value="long">Long (&gt;45 min)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-0.5 block">Main Protein</label>
+            <select
+              value={proteinFilter}
+              onChange={(e) => setProteinFilter(e.target.value)}
+              className="w-full py-1 px-2 text-xs border rounded-md bg-background"
+            >
+              <option value="all">All proteins</option>
+              <option value="chicken">Chicken</option>
+              <option value="beef">Beef</option>
+              <option value="pork">Pork</option>
+              <option value="fish">Fish</option>
+              <option value="vegetarian">Vegetarian</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-0.5 block">Rating</label>
+            <select
+              value={ratingFilter}
+              onChange={(e) => setRatingFilter(e.target.value)}
+              className="w-full py-1 px-2 text-xs border rounded-md bg-background"
+            >
+              <option value="all">All ratings</option>
+              <option value="5">5 stars only</option>
+              <option value="4+">4+ stars</option>
+              <option value="3+">3+ stars</option>
+              <option value="unrated">Unrated</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-0.5 block">Popularity</label>
+            <select
+              value={popularityFilter}
+              onChange={(e) => setPopularityFilter(e.target.value)}
+              className="w-full py-1 px-2 text-xs border rounded-md bg-background"
+            >
+              <option value="all">All recipes</option>
+              <option value="popular">Popular (5+ times)</option>
+              <option value="tried">Tried before</option>
+              <option value="untried">Never tried</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-0.5 block">What Can I Make?</label>
+            <select
+              value={pantryFilter}
+              onChange={(e) => setPantryFilter(e.target.value)}
+              className="w-full py-1 px-2 text-xs border rounded-md bg-background"
+            >
+              <option value="all">All recipes</option>
+              <option value="ready">Ready to cook (100%)</option>
+              <option value="almost">Almost ready (75%+)</option>
+              <option value="partial">Partial match (50%+)</option>
+              <option value="few">Need most items</option>
+            </select>
+          </div>
+
+          {(cookingTimeFilter !== "all" || proteinFilter !== "all" || ratingFilter !== "all" || popularityFilter !== "all" || pantryFilter !== "all") && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setCookingTimeFilter("all")
+                setProteinFilter("all")
+                setRatingFilter("all")
+                setPopularityFilter("all")
+                setPantryFilter("all")
+              }}
+              className="w-full text-xs"
+            >
+              Clear Filters
+            </Button>
+          )}
+        </div>
+      </div>
+      <div className="p-2 space-y-2 overflow-y-auto flex-1">
+        <div className="text-xs text-muted-foreground mb-2">
+          {filteredRecipes.length} of {totalRecipes} recipes
+        </div>
+        {filteredRecipes.map((recipe) => (
+          <div
+            key={recipe.id}
+            className={cn(
+              "p-3 rounded-lg border cursor-pointer transition-colors",
+              isRecipeSelected(recipe.id) ? "bg-primary/10 border-primary" : "hover:bg-muted",
+            )}
+            onClick={() => handleAddRecipe(recipe)}
+          >
+            <div className="flex items-start gap-2">
+              <div className="flex-1 min-w-0">
+                <h4 className="font-medium leading-snug break-words text-base">{recipe.name}</h4>
+                <div className="flex items-center gap-2 mt-1">
+                  <Badge variant="outline" className="text-xs">
+                    {recipe.cooking_time}m
+                  </Badge>
+                </div>
+              </div>
+              {isRecipeSelected(recipe.id) && (
+                <div className="text-primary flex-shrink-0">
+                  <span className="text-xl">✓</span>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 const formatDate = (date: Date) => {
   return date.toLocaleDateString("en-US", {
     month: "short",
@@ -250,149 +428,29 @@ export function WeeklyPlanning() {
 
   const isRecipeSelected = (recipeId: string) => selectedRecipeIds.includes(recipeId)
 
-  const RecipeLibrarySidebar = () => (
-    <div className="flex flex-col h-full">
-      <div className="p-3 border-b flex-shrink-0">
-        <div className="relative mb-4">
-          <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">🔍</span>
-          <Input
-            placeholder="Search recipes..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
-          />
-        </div>
-
-        <div className="space-y-3">
-          <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1 block">Cooking Time</label>
-            <select
-              value={cookingTimeFilter}
-              onChange={(e) => setCookingTimeFilter(e.target.value)}
-              className="w-full p-2 text-sm border rounded-md bg-background"
-            >
-              <option value="all">All times</option>
-              <option value="quick">Quick (&lt;20 min)</option>
-              <option value="medium">Medium (20-45 min)</option>
-              <option value="long">Long (&gt;45 min)</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1 block">Main Protein</label>
-            <select
-              value={proteinFilter}
-              onChange={(e) => setProteinFilter(e.target.value)}
-              className="w-full p-2 text-sm border rounded-md bg-background"
-            >
-              <option value="all">All proteins</option>
-              <option value="chicken">Chicken</option>
-              <option value="beef">Beef</option>
-              <option value="pork">Pork</option>
-              <option value="fish">Fish</option>
-              <option value="vegetarian">Vegetarian</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1 block">Rating</label>
-            <select
-              value={ratingFilter}
-              onChange={(e) => setRatingFilter(e.target.value)}
-              className="w-full p-2 text-sm border rounded-md bg-background"
-            >
-              <option value="all">All ratings</option>
-              <option value="5">5 stars only</option>
-              <option value="4+">4+ stars</option>
-              <option value="3+">3+ stars</option>
-              <option value="unrated">Unrated</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1 block">Popularity</label>
-            <select
-              value={popularityFilter}
-              onChange={(e) => setPopularityFilter(e.target.value)}
-              className="w-full p-2 text-sm border rounded-md bg-background"
-            >
-              <option value="all">All recipes</option>
-              <option value="popular">Popular (5+ times)</option>
-              <option value="tried">Tried before</option>
-              <option value="untried">Never tried</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1 block">What Can I Make?</label>
-            <select
-              value={pantryFilter}
-              onChange={(e) => setPantryFilter(e.target.value)}
-              className="w-full p-2 text-sm border rounded-md bg-background"
-            >
-              <option value="all">All recipes</option>
-              <option value="ready">Ready to cook (100%)</option>
-              <option value="almost">Almost ready (75%+)</option>
-              <option value="partial">Partial match (50%+)</option>
-              <option value="few">Need most items</option>
-            </select>
-          </div>
-
-          {(cookingTimeFilter !== "all" || proteinFilter !== "all" || ratingFilter !== "all" || popularityFilter !== "all" || pantryFilter !== "all") && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setCookingTimeFilter("all")
-                setProteinFilter("all")
-                setRatingFilter("all")
-                setPopularityFilter("all")
-                setPantryFilter("all")
-              }}
-              className="w-full text-xs"
-            >
-              Clear Filters
-            </Button>
-          )}
-        </div>
-      </div>
-      <div className="p-3 space-y-2 overflow-y-auto flex-1">
-        <div className="text-xs text-muted-foreground mb-2">
-          {filteredRecipes.length} of {recipes.length} recipes
-        </div>
-        {filteredRecipes.map((recipe) => (
-          <div
-            key={recipe.id}
-            className={cn(
-              "p-3 rounded-lg border cursor-pointer transition-colors",
-              isRecipeSelected(recipe.id) ? "bg-primary/10 border-primary" : "hover:bg-muted",
-            )}
-            onClick={() => handleAddRecipe(recipe)}
-          >
-            <div className="flex items-start gap-2">
-              <div className="flex-1 min-w-0">
-                <h4 className="font-medium leading-snug break-words text-base">{recipe.name}</h4>
-                <div className="flex items-center gap-2 mt-1">
-                  <Badge variant="outline" className="text-xs">
-                    {recipe.cooking_time}m
-                  </Badge>
-                </div>
-              </div>
-              {isRecipeSelected(recipe.id) && (
-                <div className="text-primary flex-shrink-0">
-                  <span className="text-xl">✓</span>
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
+  const sidebarProps = {
+    searchQuery,
+    setSearchQuery,
+    cookingTimeFilter,
+    setCookingTimeFilter,
+    proteinFilter,
+    setProteinFilter,
+    ratingFilter,
+    setRatingFilter,
+    popularityFilter,
+    setPopularityFilter,
+    pantryFilter,
+    setPantryFilter,
+    filteredRecipes,
+    totalRecipes: recipes.length,
+    isRecipeSelected,
+    handleAddRecipe,
+  }
 
   if (cookingRecipe) {
     return (
       <CookingView
+        key={cookingRecipe.id}
         recipe={cookingRecipe}
         onClose={() => setCookingRecipe(null)}
         onUpdateRecipe={async (recipeId, data) => {
@@ -414,7 +472,7 @@ export function WeeklyPlanning() {
               <SheetTitle>Recipe Library</SheetTitle>
             </SheetHeader>
             <div className="flex-1 overflow-hidden">
-              <RecipeLibrarySidebar />
+              <RecipeLibrarySidebar {...sidebarProps} />
             </div>
           </SheetContent>
         </Sheet>
@@ -429,7 +487,7 @@ export function WeeklyPlanning() {
             </Button>
           </div>
           <div className="flex-1 min-h-0 overflow-auto">
-            <RecipeLibrarySidebar />
+            <RecipeLibrarySidebar {...sidebarProps} />
           </div>
         </div>
       )}
