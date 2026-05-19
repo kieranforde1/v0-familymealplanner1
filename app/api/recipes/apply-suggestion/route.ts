@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   }
   const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
   try {
-    const { recipe, userPrompt } = await req.json()
+    const { recipe, userPrompt, history } = await req.json()
     if (!recipe || !userPrompt) {
       return NextResponse.json({ error: "Missing recipe or userPrompt" }, { status: 400 })
     }
@@ -22,7 +22,8 @@ export async function POST(req: Request) {
       .map((inst: any, idx: number) => `${idx + 1}. ${inst.instruction ?? inst}`)
       .join("\n")
 
-    const prompt = `You are a helpful cooking assistant. Here is a recipe:
+    // System prompt embeds the recipe so it's always available throughout the conversation
+    const systemPrompt = `You are a helpful cooking assistant. The user is iteratively editing the following recipe:
 
 **${recipe.name}**
 Cooking time: ${recipe.cooking_time} minutes
@@ -34,14 +35,12 @@ ${ingredientList}
 Instructions:
 ${instructionList}
 
-The user has requested the following change: "${userPrompt}"
-
-Apply the requested change and return the complete updated recipe as valid JSON only — no markdown fences, no explanation. Use this exact shape:
+Each time the user requests a change, apply it to the MOST RECENT version of the recipe (visible in the conversation history if there have been prior edits) and return the COMPLETE updated recipe as valid JSON only — no markdown fences, no explanation. Use this exact shape:
 
 {
   "name": "recipe name",
   "cooking_time": 30,
-  "image": "${recipe.image}",
+  "image": "emoji",
   "ingredients": [
     { "item": "ingredient name", "amount": "quantity and unit", "category": "fruit & veg | meat | dairy | cupboard | bread | freezer" }
   ],
@@ -50,10 +49,25 @@ Apply the requested change and return the complete updated recipe as valid JSON 
 
 Keep all existing content unless the user's request requires changing it. Only modify what is necessary.`
 
+    // Build messages: prior conversation history (user/assistant pairs) + new user turn
+    type MessageParam = { role: "user" | "assistant"; content: string }
+    const priorMessages: MessageParam[] = Array.isArray(history)
+      ? history.map((m: any) => ({
+          role: m.role as "user" | "assistant",
+          content: m.content as string,
+        }))
+      : []
+
+    const messages: MessageParam[] = [
+      ...priorMessages,
+      { role: "user", content: userPrompt },
+    ]
+
     const response = await anthropic.messages.create({
       model: "claude-haiku-4-5-20251001",
       max_tokens: 2048,
-      messages: [{ role: "user", content: prompt }],
+      system: systemPrompt,
+      messages,
     })
 
     const raw = response.content[0].type === "text" ? response.content[0].text : ""
