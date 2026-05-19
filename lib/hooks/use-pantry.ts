@@ -2,7 +2,12 @@
 
 import type { PantryItem } from "@/lib/types"
 import useSWR from "swr"
-import { pantryItemMatchesIngredient, normalizeIngredient, findDuplicateIngredients } from "@/lib/utils/ingredient-matcher"
+import {
+  pantryItemMatchesIngredient,
+  normalizeIngredient,
+  findDuplicateIngredients,
+  ingredientsMatch,
+} from "@/lib/utils/ingredient-matcher"
 
 const REVALIDATE_INTERVAL = 60 * 60 * 1000 // 1 hour in milliseconds
 
@@ -29,10 +34,15 @@ export function usePantry() {
 
   const addPantryItem = async (item: string) => {
     try {
-      const normalizedItem = item.trim().toLowerCase()
+      const trimmedItem = item.trim()
+      if (!trimmedItem) {
+        return
+      }
 
-      // Check if item already exists
-      const exists = pantryItems.some((p) => p.item.toLowerCase() === normalizedItem)
+      const normalizedItem = normalizeIngredient(trimmedItem)
+
+      // Check if item already exists using normalized/alias-aware matching
+      const exists = pantryItems.some((p) => ingredientsMatch(p.item, trimmedItem))
       if (exists) {
         console.log("[v0] Pantry item already exists:", normalizedItem)
         return

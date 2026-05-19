@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
+import { ingredientsMatch, normalizeIngredient } from "@/lib/utils/ingredient-matcher"
 
 export async function GET() {
   try {
@@ -22,16 +23,21 @@ export async function POST(req: Request) {
     const body = await req.json()
     const { item } = body
 
-    const normalizedItem = item.trim().toLowerCase()
+    const trimmedItem = item?.trim?.()
+    if (!trimmedItem) {
+      return NextResponse.json({ error: "Item is required" }, { status: 400 })
+    }
 
-    const { count, error: countError } = await supabaseAdmin
+    const normalizedItem = normalizeIngredient(trimmedItem)
+
+    const { data: existingItems, error: existingError } = await supabaseAdmin
       .from("pantry_items")
-      .select("id", { count: "exact", head: true })
-      .ilike("item", normalizedItem)
+      .select("id, item")
 
-    if (countError) throw countError
+    if (existingError) throw existingError
 
-    if (count && count > 0) {
+    const duplicate = existingItems?.some((existing) => ingredientsMatch(existing.item, trimmedItem))
+    if (duplicate) {
       return NextResponse.json({ error: "Item already exists" }, { status: 400 })
     }
 
