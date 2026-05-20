@@ -46,6 +46,7 @@ interface ImportRecipeDialogProps {
   onAddRecipe: (recipeData: {
     name: string
     cooking_time: number
+    servings?: number
     image: string
     ingredients: { item: string; amount: string; category: string }[]
     instructions: string[]
@@ -89,6 +90,7 @@ export function ImportRecipeDialog({ onAddRecipe }: ImportRecipeDialogProps) {
   // Manual add state
   const [manualName, setManualName] = useState("")
   const [manualCookingTime, setManualCookingTime] = useState("")
+  const [manualServings, setManualServings] = useState("4")
   const [manualEmoji, setManualEmoji] = useState("🍝")
   const [manualIngredients, setManualIngredients] = useState<{ item: string; amount: string; category: string }[]>([])
   const [manualInstructions, setManualInstructions] = useState<string[]>([])
@@ -246,6 +248,7 @@ export function ImportRecipeDialog({ onAddRecipe }: ImportRecipeDialogProps) {
     try {
       await onAddRecipe({
         ...parsedRecipe,
+        servings: parsedRecipe.servings ?? 4,
         image: selectedEmoji,
       })
 
@@ -510,12 +513,14 @@ Instructions:
       await onAddRecipe({
         name: manualName,
         cooking_time: Number.parseInt(manualCookingTime),
+        servings: Number.parseInt(manualServings) || 4,
         image: manualEmoji,
         ingredients: manualIngredients,
         instructions: manualInstructions,
       })
       setManualName("")
       setManualCookingTime("")
+      setManualServings("4")
       setManualEmoji("🍝")
       setManualIngredients([])
       setManualInstructions([])
@@ -844,8 +849,8 @@ Instructions:
 
           <TabsContent value="manual" className="space-y-4">
             <form onSubmit={handleManualSubmit} className="space-y-5">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
+              <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-2 col-span-1">
                   <Label htmlFor="manual-name">Recipe Name</Label>
                   <Input
                     id="manual-name"
@@ -859,13 +864,25 @@ Instructions:
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="manual-time">Cooking Time (minutes)</Label>
+                  <Label htmlFor="manual-time">Cooking Time (min)</Label>
                   <Input
                     id="manual-time"
                     type="number"
                     value={manualCookingTime}
                     onChange={(e) => setManualCookingTime(e.target.value)}
                     placeholder="30"
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="manual-servings">Servings</Label>
+                  <Input
+                    id="manual-servings"
+                    type="number"
+                    min="1"
+                    value={manualServings}
+                    onChange={(e) => setManualServings(e.target.value)}
+                    placeholder="4"
                     required
                   />
                 </div>

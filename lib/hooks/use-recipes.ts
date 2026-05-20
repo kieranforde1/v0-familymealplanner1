@@ -29,6 +29,7 @@ export function useRecipes() {
   const addRecipe = async (recipeData: {
     name: string
     cooking_time: number
+    servings?: number
     image: string
     ingredients: { item: string; amount: string; category: string }[]
     instructions: string[]
@@ -61,6 +62,7 @@ export function useRecipes() {
     recipeData: {
       name: string
       cooking_time: number
+      servings?: number
       image: string
       ingredients: { item: string; amount: string; category: string }[]
       instructions: string[]

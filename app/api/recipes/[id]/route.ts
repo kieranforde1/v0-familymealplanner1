@@ -4,7 +4,7 @@ import { NextResponse } from "next/server"
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const body = await req.json()
-    const { name, cooking_time, image, ingredients, instructions } = body
+    const { name, cooking_time, servings, image, ingredients, instructions } = body
     const { id: recipeId } = await params
 
     // Snapshot current recipe before overwriting (for version history)
@@ -41,14 +41,17 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     }
 
     // Update recipe
+    const updateFields: Record<string, unknown> = {
+      name,
+      cooking_time,
+      image,
+      updated_at: new Date().toISOString(),
+    }
+    if (servings !== undefined) updateFields.servings = servings
+
     const { error: recipeError } = await supabaseAdmin
       .from("recipes")
-      .update({
-        name,
-        cooking_time,
-        image,
-        updated_at: new Date().toISOString(),
-      })
+      .update(updateFields)
       .eq("id", recipeId)
 
     if (recipeError) throw recipeError

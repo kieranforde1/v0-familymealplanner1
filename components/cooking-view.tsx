@@ -58,9 +58,9 @@ function scaleAmount(amount: string, multiplier: number): string {
 
 export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: CookingViewProps) {
   const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(new Set())
-  const [portions, setPortions] = useState(4)
+  const basePortions = recipe.servings ?? 4
+  const [portions, setPortions] = useState(basePortions)
   const [aiEditOpen, setAiEditOpen] = useState(false)
-  const basePortions = 4
 
   const toggleIngredient = (index: number) => {
     const newChecked = new Set(checkedIngredients)

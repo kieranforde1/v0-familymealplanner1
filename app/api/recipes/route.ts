@@ -41,7 +41,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const body = await req.json()
-    const { name, cooking_time, image, ingredients, instructions } = body
+    const { name, cooking_time, servings, image, ingredients, instructions } = body
 
     // Insert recipe
     const { data: newRecipe, error: recipeError } = await supabaseAdmin
@@ -49,6 +49,7 @@ export async function POST(req: Request) {
       .insert({
         name,
         cooking_time,
+        servings: servings ?? 4,
         image,
       })
       .select()

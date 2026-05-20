@@ -219,6 +219,7 @@ function looksLikeInstruction(text: string): boolean {
 export function parseRecipeText(text: string): {
   name: string
   cooking_time: number
+  servings: number
   ingredients: { item: string; amount: string; category: string }[]
   instructions: string[]
 } {
@@ -229,6 +230,7 @@ export function parseRecipeText(text: string): {
 
   let name = "Imported Recipe"
   let cooking_time = 30
+  let servings = 4
   const ingredients: { item: string; amount: string; category: string }[] = []
   const instructions: string[] = []
 
@@ -244,6 +246,7 @@ export function parseRecipeText(text: string): {
         name = line
           .replace(/recipe:?/gi, "")
           .replace(/title:?/gi, "")
+          .replace(/^#+\s*/, "") // strip markdown headings
           .trim()
         continue
       }
@@ -257,8 +260,25 @@ export function parseRecipeText(text: string): {
       cooking_time = unit.startsWith("h") ? time * 60 : time
     }
 
+    // Try to extract servings
+    const servingsMatch = line.match(/(?:serves?|servings?(?:\s*:)?|makes?|portions?(?:\s*:)?)\s*(\d+)/i)
+    if (servingsMatch) {
+      servings = Number.parseInt(servingsMatch[1])
+    }
+
     // Detect sections
-    if (lowerLine.includes("ingredient")) {
+    if (lowerLine.match(/^#+\s*ingredient/) || lowerLine === "ingredients" || lowerLine.startsWith("ingredients:")) {
+      currentSection = "ingredients"
+      continue
+    } else if (
+      lowerLine.match(/^#+\s*(instruction|method|step|direction|how to|notes?)/) ||
+      lowerLine === "instructions" ||
+      lowerLine === "method" ||
+      lowerLine.startsWith("steps:")
+    ) {
+      currentSection = "instructions"
+      continue
+    } else if (lowerLine.includes("ingredient")) {
       currentSection = "ingredients"
       continue
     } else if (lowerLine.includes("instruction") || lowerLine.includes("method") || lowerLine.includes("step")) {
@@ -278,7 +298,12 @@ export function parseRecipeText(text: string): {
         line.length < 50) // Short lines are more likely ingredients
 
     if (currentSection === "ingredients" || (currentSection === "none" && isLikelyIngredient)) {
-      const cleanLine = line.replace(/^[\d\s\-•]*/, "").trim()
+      // Strip only bullet/dash markers and numbered list prefixes — NOT bare leading digits
+      // (those are part of quantities like "21 oz" or "3 tbsp")
+      const cleanLine = line
+        .replace(/^[-•]\s*/, "")      // strip "- " or "• "
+        .replace(/^\d+\.\s+/, "")     // strip "1. " numbered list markers
+        .trim()
       if (cleanLine) {
         const { amount, item } = extractQuantityAndIngredient(cleanLine)
         const category = categorizeIngredient(item)
@@ -311,6 +336,7 @@ export function parseRecipeText(text: string): {
   return {
     name: name || "Imported Recipe",
     cooking_time: cooking_time || 30,
+    servings,
     ingredients:
       ingredients.length > 0 ? ingredients : [{ item: "See instructions", amount: "as needed", category: "cupboard" }],
     instructions: instructions.length > 0 ? instructions : ["Follow the original recipe instructions."],
@@ -320,6 +346,7 @@ export function parseRecipeText(text: string): {
 export function parseRecipeJSON(jsonString: string): {
   name: string
   cooking_time: number
+  servings: number
   ingredients: { item: string; amount: string; category: string }[]
   instructions: string[]
 } {
@@ -328,6 +355,7 @@ export function parseRecipeJSON(jsonString: string): {
 
     const name = data.name || data.title || "Imported Recipe"
     const cooking_time = data.cooking_time || data.cookingTime || data.prep_time || data.prepTime || 30
+    const servings = data.servings || data.serves || data.portions || 4
 
     let ingredients: { item: string; amount: string; category: string }[] = []
     if (data.ingredients && Array.isArray(data.ingredients)) {
@@ -366,6 +394,7 @@ export function parseRecipeJSON(jsonString: string): {
     return {
       name,
       cooking_time: Number.parseInt(cooking_time.toString()) || 30,
+      servings: Number.parseInt(servings.toString()) || 4,
       ingredients:
         ingredients.length > 0
           ? ingredients
