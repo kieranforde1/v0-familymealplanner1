@@ -254,12 +254,29 @@ export function parseRecipeText(text: string): {
       }
     }
 
-    // Try to extract cooking time
-    const timeMatch = line.match(/(\d+)\s*(min|minute|hour|hr)/i)
-    if (timeMatch) {
-      const time = Number.parseInt(timeMatch[1])
-      const unit = timeMatch[2].toLowerCase()
-      cooking_time = unit.startsWith("h") ? time * 60 : time
+    // Extract cooking time only from dedicated metadata lines, not from step text.
+    // Prioritise explicit labels; fall back to any time mention only before sections start.
+    const isMetadataLine =
+      currentSection === "none" &&
+      !looksLikeInstruction(line) &&
+      (lowerLine.includes("time") ||
+        lowerLine.includes("cook") ||
+        lowerLine.includes("prep") ||
+        lowerLine.includes("total") ||
+        lowerLine.includes("ready") ||
+        lowerLine.includes("duration"))
+    const hasExplicitTimeLabel = /(?:cooking|cook|prep|total|ready in|duration)\s*(?:time)?\s*:?\s*(\d+)\s*(min|minute|hour|hr)/i.test(line)
+
+    if (hasExplicitTimeLabel) {
+      const m = line.match(/(?:cooking|cook|prep|total|ready in|duration)\s*(?:time)?\s*:?\s*(\d+)\s*(min|minute|hour|hr)/i)!
+      const time = Number.parseInt(m[1])
+      cooking_time = m[2].toLowerCase().startsWith("h") ? time * 60 : time
+    } else if (isMetadataLine) {
+      const timeMatch = line.match(/(\d+)\s*(min|minute|hour|hr)/i)
+      if (timeMatch) {
+        const time = Number.parseInt(timeMatch[1])
+        cooking_time = timeMatch[2].toLowerCase().startsWith("h") ? time * 60 : time
+      }
     }
 
     // Try to extract servings

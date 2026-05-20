@@ -999,13 +999,52 @@ Instructions:
           </TabsContent>
         </Tabs>
 
-        {/* Single recipe preview section - existing code unchanged */}
+        {/* Single recipe preview section */}
         {parsedRecipe && activeTab !== "batch" && (
           <div className="space-y-4 border-t pt-4">
-            <h3 className="text-lg font-semibold">Parsed Recipe Preview</h3>
+            <h3 className="text-lg font-semibold">Review Before Importing</h3>
+
+            {/* Always-visible metadata row */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="col-span-2 space-y-1">
+                <Label className="text-xs text-muted-foreground">Recipe Name</Label>
+                <Input
+                  value={parsedRecipe.name}
+                  onChange={(e) => setParsedRecipe({ ...parsedRecipe, name: e.target.value })}
+                  className="h-8 text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground flex items-center gap-1">
+                  Cooking Time (min)
+                  <span className="text-amber-500 font-medium">— please check</span>
+                </Label>
+                <Input
+                  type="number"
+                  min="1"
+                  value={parsedRecipe.cooking_time}
+                  onChange={(e) =>
+                    setParsedRecipe({ ...parsedRecipe, cooking_time: Number.parseInt(e.target.value) || 30 })
+                  }
+                  className="h-8 text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Servings</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  value={parsedRecipe.servings ?? 4}
+                  onChange={(e) =>
+                    setParsedRecipe({ ...parsedRecipe, servings: Number.parseInt(e.target.value) || 4 })
+                  }
+                  className="h-8 text-sm"
+                />
+              </div>
+            </div>
 
             <div className="space-y-2">
-              <Label>Recipe Icon</Label>
+              <Label className="text-xs text-muted-foreground">Recipe Icon</Label>
               <div className="flex flex-wrap gap-2">
                 {EMOJIS.map((emoji) => (
                   <Button
@@ -1025,47 +1064,8 @@ Instructions:
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <span>{selectedEmoji}</span>
-                  {editingName ? (
-                    <Input
-                      value={parsedRecipe.name}
-                      onChange={(e) => setParsedRecipe({ ...parsedRecipe, name: e.target.value })}
-                      onBlur={() => setEditingName(false)}
-                      onKeyDown={(e) => e.key === "Enter" && setEditingName(false)}
-                      className="flex-1"
-                      autoFocus
-                    />
-                  ) : (
-                    <span
-                      className="cursor-pointer hover:bg-muted/50 px-2 py-1 rounded"
-                      onClick={() => setEditingName(true)}
-                    >
-                      {parsedRecipe.name}
-                    </span>
-                  )}
-                  {editingTime ? (
-                    <div className="flex items-center gap-1">
-                      <Input
-                        type="number"
-                        value={parsedRecipe.cooking_time}
-                        onChange={(e) =>
-                          setParsedRecipe({ ...parsedRecipe, cooking_time: Number.parseInt(e.target.value) || 30 })
-                        }
-                        onBlur={() => setEditingTime(false)}
-                        onKeyDown={(e) => e.key === "Enter" && setEditingTime(false)}
-                        className="w-20"
-                        autoFocus
-                      />
-                      <span className="text-sm">min</span>
-                    </div>
-                  ) : (
-                    <Badge
-                      variant="secondary"
-                      className="cursor-pointer hover:bg-muted"
-                      onClick={() => setEditingTime(true)}
-                    >
-                      {parsedRecipe.cooking_time} min
-                    </Badge>
-                  )}
+                  <span>{parsedRecipe.name}</span>
+                  <Badge variant="secondary">{parsedRecipe.cooking_time} min</Badge>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
