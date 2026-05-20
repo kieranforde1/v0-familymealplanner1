@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Sparkles } from "@/components/icons"
-import { ChevronDown, ChevronUp } from "@/components/ui/icons"
+import { ChevronDownIcon as ChevronDown, ChevronUpIcon as ChevronUp } from "@/components/ui/icons"
 import type { Recipe } from "@/lib/types"
 
 type RecipeData = {
