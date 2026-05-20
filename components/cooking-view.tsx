@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { ArrowLeft, Clock, Users, ChefHat, Timer, Thermometer, Edit } from "@/components/ui/icons"
 import { Sparkles } from "@/components/icons"
 import { RecipeAiEditSheet } from "@/components/recipe-ai-edit-sheet"
+import { convertToMetric } from "@/lib/utils/unit-conversion"
 import type { Recipe } from "@/lib/types"
 
 interface CookingViewProps {
@@ -56,39 +57,6 @@ function scaleAmount(amount: string, multiplier: number): string {
   return scaled
 }
 
-// Parses a number token that may be a fraction ("1/2"), mixed number ("1 1/2"), or decimal
-function parseAmountToken(token: string): number {
-  const mixed = token.match(/^(\d+)\s+(\d+)\/(\d+)$/)
-  if (mixed) return parseInt(mixed[1]) + parseInt(mixed[2]) / parseInt(mixed[3])
-  const frac = token.match(/^(\d+)\/(\d+)$/)
-  if (frac) return parseInt(frac[1]) / parseInt(frac[2])
-  return parseFloat(token)
-}
-
-function convertToMetric(amount: string): string {
-  if (!amount || amount === "as needed" || amount === "to taste") return amount
-
-  // Number pattern: handles "1 1/2", "1/2", "1.5", "1"
-  const N = "(?:\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+\\.?\\d*)"
-
-  const conversions: Array<[RegExp, (n: number) => string]> = [
-    // fl oz before oz so "fl oz" isn't partially matched
-    [new RegExp(`(${N})\\s*fl\\s*oz\\b`, "gi"), (n) => `${Math.round(n * 30)}ml`],
-    [new RegExp(`(${N})\\s*lbs?\\b`, "gi"), (n) => `${Math.round(n * 454)}g`],
-    [new RegExp(`(${N})\\s*oz\\b`, "gi"), (n) => `${Math.round(n * 28)}g`],
-    [new RegExp(`(${N})\\s*cups?\\b`, "gi"), (n) => `${Math.round(n * 240)}ml`],
-    // tbsp before tsp
-    [new RegExp(`(${N})\\s*tbsp\\b`, "gi"), (n) => `${Math.round(n * 15)}ml`],
-    [new RegExp(`(${N})\\s*tsp\\b`, "gi"), (n) => `${Math.round(n * 5)}ml`],
-    [new RegExp(`(${N})\\s*pints?\\b`, "gi"), (n) => `${Math.round(n * 473)}ml`],
-  ]
-
-  let result = amount
-  for (const [pattern, convert] of conversions) {
-    result = result.replace(pattern, (_, num) => convert(parseAmountToken(num.trim())))
-  }
-  return result
-}
 
 export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: CookingViewProps) {
   const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(new Set())

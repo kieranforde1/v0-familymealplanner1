@@ -1,5 +1,7 @@
 const CATEGORIES = ["fruit & veg", "meat", "dairy", "cupboard", "bread", "freezer"] as const
 
+import { convertToMetric } from "./unit-conversion"
+
 // Common ingredient mappings to categories
 const INGREDIENT_CATEGORY_MAP: Record<string, string> = {
   // Fruit & Veg
@@ -309,7 +311,7 @@ export function parseRecipeText(text: string): {
         const category = categorizeIngredient(item)
         ingredients.push({
           item,
-          amount: amount || "as needed",
+          amount: convertToMetric(amount) || "as needed",
           category,
         })
       }
@@ -367,7 +369,7 @@ export function parseRecipeJSON(jsonString: string): {
         } else if (typeof ing === "object") {
           return {
             item: ing.item || ing.name || ing.ingredient || "Unknown ingredient",
-            amount: ing.amount || ing.quantity || "to taste",
+            amount: convertToMetric(ing.amount || ing.quantity || "to taste"),
             category: ing.category || categorizeIngredient(ing.item || ing.name || ing.ingredient || ""),
           }
         }
