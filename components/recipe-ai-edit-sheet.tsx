@@ -183,6 +183,7 @@ export function RecipeAiEditSheet({ recipe, open, onOpenChange, onSave }: Recipe
   const [loading, setLoading] = useState(false)
   const [saveLoading, setSaveLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [lastPrompt, setLastPrompt] = useState<string | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
@@ -227,6 +228,7 @@ export function RecipeAiEditSheet({ recipe, open, onOpenChange, onSave }: Recipe
     const withUser = [...messages, userMsg, { role: "assistant-loading" } as ChatMessage]
     setMessages(withUser)
     setInput("")
+    setLastPrompt(text)
     setLoading(true)
     setError(null)
 
@@ -247,6 +249,7 @@ export function RecipeAiEditSheet({ recipe, open, onOpenChange, onSave }: Recipe
           userPrompt: text,
           history,
         }),
+        signal: AbortSignal.timeout(45_000),
       })
       const json = await res.json()
       if (!res.ok || json.error) throw new Error(json.error ?? "Failed to update recipe")
@@ -257,7 +260,12 @@ export function RecipeAiEditSheet({ recipe, open, onOpenChange, onSave }: Recipe
       ])
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.role !== "assistant-loading"))
-      setError(err instanceof Error ? err.message : "Something went wrong")
+      const raw = err instanceof Error ? err.message : "Something went wrong"
+      const friendly =
+        raw.toLowerCase().includes("load failed") || raw.toLowerCase().includes("timeout") || raw.toLowerCase().includes("abort")
+          ? "Request timed out — please try again."
+          : raw
+      setError(friendly)
     } finally {
       setLoading(false)
       // Re-focus input
@@ -362,7 +370,22 @@ export function RecipeAiEditSheet({ recipe, open, onOpenChange, onSave }: Recipe
           })}
 
           {error && (
-            <p className="text-sm text-destructive text-center">{error}</p>
+            <div className="flex flex-col items-center gap-2 py-1">
+              <p className="text-sm text-destructive text-center">{error}</p>
+              {lastPrompt && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null)
+                    setMessages((prev) => prev.filter((m) => m.role !== "user" || (m as any).content !== lastPrompt))
+                    handleSend(lastPrompt)
+                  }}
+                  className="text-xs text-primary underline underline-offset-2 hover:opacity-80"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
           )}
 
           <div ref={bottomRef} />

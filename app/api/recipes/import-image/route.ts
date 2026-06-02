@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk"
+import { getAnthropicClient } from "@/lib/anthropic/client"
 import { NextResponse } from "next/server"
 
 export const maxDuration = 60
@@ -27,11 +27,8 @@ Category guidance: "cupboard" covers dry goods, canned goods, oils, sauces, spic
 If the image(s) do not contain a recipe, return exactly: {"error": "No recipe found in image"}`
 
 export async function POST(req: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({ error: "ANTHROPIC_API_KEY is not configured" }, { status: 500 })
-  }
-  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
   try {
+    const anthropic = getAnthropicClient()
     const body = await req.json()
 
     // Accept both { images: [...] } and legacy { imageData, mediaType }

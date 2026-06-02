@@ -1,14 +1,11 @@
-import Anthropic from "@anthropic-ai/sdk"
+import { getAnthropicClient } from "@/lib/anthropic/client"
 import { NextResponse } from "next/server"
 
 export const maxDuration = 60
 
 export async function POST(req: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({ error: "ANTHROPIC_API_KEY is not configured" }, { status: 500 })
-  }
-  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
   try {
+    const anthropic = getAnthropicClient()
     const { recipe, userPrompt, history } = await req.json()
     if (!recipe || !userPrompt) {
       return NextResponse.json({ error: "Missing recipe or userPrompt" }, { status: 400 })
@@ -78,8 +75,9 @@ Keep all existing content unless the user's request requires changing it. Only m
   } catch (error) {
     console.error("[v0] Error applying suggestion:", error)
     if (error instanceof SyntaxError) {
-      return NextResponse.json({ error: "Couldn't parse updated recipe from the response." }, { status: 422 })
+      return NextResponse.json({ error: "Couldn't parse the updated recipe — please try again." }, { status: 422 })
     }
-    return NextResponse.json({ error: "Failed to apply suggestion" }, { status: 500 })
+    const message = error instanceof Error ? error.message : "Failed to apply suggestion"
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

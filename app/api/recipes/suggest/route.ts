@@ -1,14 +1,11 @@
-import Anthropic from "@anthropic-ai/sdk"
+import { getAnthropicClient } from "@/lib/anthropic/client"
 import { NextResponse } from "next/server"
 
 export const maxDuration = 60
 
 export async function POST(req: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({ error: "ANTHROPIC_API_KEY is not configured" }, { status: 500 })
-  }
-  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
   try {
+    const anthropic = getAnthropicClient()
     const { recipe, userPrompt } = await req.json()
     if (!recipe) return NextResponse.json({ error: "Missing recipe" }, { status: 400 })
 
