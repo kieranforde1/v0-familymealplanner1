@@ -373,7 +373,6 @@ export function RecipeLibrary() {
                 onDelete={deleteRecipe}
                 onEdit={setEditingRecipe}
                 onSelect={setViewingRecipe}
-                onSuggest={setSuggestingRecipe}
                 onHistory={setHistoryRecipe}
                 onRatingChange={updateRating}
                 showActions={true}
