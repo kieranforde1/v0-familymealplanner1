@@ -26,6 +26,32 @@ export function useRecipes() {
     refreshInterval: REVALIDATE_INTERVAL,
   })
 
+  const fireCalorieEstimation = async (
+    recipeId: string,
+    ingredients: { item: string; amount: string; category: string }[],
+    servings: number,
+  ) => {
+    try {
+      const res = await fetch("/api/recipes/estimate-calories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ingredients, servings }),
+        signal: AbortSignal.timeout(45_000),
+      })
+      if (!res.ok) return
+      const { data } = await res.json()
+      if (typeof data?.calories_per_portion !== "number") return
+      const patch = await fetch(`/api/recipes/${recipeId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ calories_per_portion: data.calories_per_portion }),
+      })
+      if (patch.ok) mutate()
+    } catch {
+      // Fire and forget — calorie estimates are best-effort
+    }
+  }
+
   const addRecipe = async (recipeData: {
     name: string
     cooking_time: number
@@ -49,6 +75,9 @@ export function useRecipes() {
 
       // Optimistic update
       mutate([newRecipe, ...recipes], false)
+
+      // Background calorie estimation — don't await
+      fireCalorieEstimation(newRecipe.id, recipeData.ingredients, recipeData.servings ?? 4)
 
       return newRecipe
     } catch (err) {
@@ -86,6 +115,10 @@ export function useRecipes() {
         recipes.map((r) => (r.id === recipeId ? updatedRecipe : r)),
         false,
       )
+
+      // Background calorie estimation — don't await
+      const currentServings = recipeData.servings ?? recipes.find((r) => r.id === recipeId)?.servings ?? 4
+      fireCalorieEstimation(recipeId, recipeData.ingredients, currentServings)
 
       return updatedRecipe
     } catch (err) {

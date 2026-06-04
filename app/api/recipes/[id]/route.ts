@@ -4,7 +4,7 @@ import { NextResponse } from "next/server"
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const body = await req.json()
-    const { name, cooking_time, servings, image, ingredients, instructions } = body
+    const { name, cooking_time, servings, calories_per_portion, image, ingredients, instructions } = body
     const { id: recipeId } = await params
 
     // Snapshot current recipe before overwriting (for version history)
@@ -48,6 +48,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       updated_at: new Date().toISOString(),
     }
     if (servings !== undefined) updateFields.servings = servings
+    if (calories_per_portion !== undefined) updateFields.calories_per_portion = calories_per_portion
 
     const { error: recipeError } = await supabaseAdmin
       .from("recipes")
@@ -127,18 +128,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const body = await req.json()
     const { id: recipeId } = await params
 
-    // Only allow updating rating and times_planned via PATCH
-    const updateData: { rating?: number | null; times_planned?: number; updated_at: string } = {
-      updated_at: new Date().toISOString(),
-    }
+    // Only allow updating specific fields via PATCH
+    const updateData: Record<string, unknown> = { updated_at: new Date().toISOString() }
 
-    if ('rating' in body) {
-      updateData.rating = body.rating
-    }
-
-    if ('times_planned' in body) {
-      updateData.times_planned = body.times_planned
-    }
+    if ('rating' in body) updateData.rating = body.rating
+    if ('times_planned' in body) updateData.times_planned = body.times_planned
+    if ('calories_per_portion' in body) updateData.calories_per_portion = body.calories_per_portion
 
     const { data, error } = await supabaseAdmin
       .from("recipes")

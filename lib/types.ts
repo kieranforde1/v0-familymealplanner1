@@ -11,6 +11,7 @@ export interface Recipe {
   instructions: Instruction[]
   rating: number | null
   times_planned: number
+  calories_per_portion: number | null
 }
 
 export interface Ingredient {

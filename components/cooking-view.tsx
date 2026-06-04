@@ -118,7 +118,7 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
               <h1 className="text-lg font-bold text-balance leading-tight">
                 {recipe.image} {recipe.name}
               </h1>
-              <div className="flex items-center justify-center gap-3 mt-0.5 text-primary-foreground/80">
+              <div className="flex items-center justify-center gap-3 mt-0.5 text-primary-foreground/80 flex-wrap">
                 <div className="flex items-center gap-1">
                   <Clock size={14} />
                   <span className="text-xs">{recipe.cooking_time} min</span>
@@ -141,6 +141,11 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
                     ))}
                   </div>
                 </div>
+                {recipe.calories_per_portion != null && (
+                  <span className="text-xs text-primary-foreground/70">
+                    ~{Math.round((recipe.calories_per_portion * portions) / basePortions / 10) * 10} kcal
+                  </span>
+                )}
               </div>
             </div>
             <div className="flex gap-1">
