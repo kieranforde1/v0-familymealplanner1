@@ -2,6 +2,7 @@ export interface Recipe {
   id: string
   name: string
   cooking_time: number
+  servings: number
   image: string
   created_at: string
   updated_at: string
@@ -10,6 +11,7 @@ export interface Recipe {
   instructions: Instruction[]
   rating: number | null
   times_planned: number
+  calories_per_portion: number | null
 }
 
 export interface Ingredient {

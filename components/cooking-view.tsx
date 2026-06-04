@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { ArrowLeft, Clock, Users, ChefHat, Timer, Thermometer, Edit } from "@/components/ui/icons"
 import { Sparkles } from "@/components/icons"
 import { RecipeAiEditSheet } from "@/components/recipe-ai-edit-sheet"
+import { convertToMetric } from "@/lib/utils/unit-conversion"
 import type { Recipe } from "@/lib/types"
 
 interface CookingViewProps {
@@ -56,11 +57,13 @@ function scaleAmount(amount: string, multiplier: number): string {
   return scaled
 }
 
+
 export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: CookingViewProps) {
   const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(new Set())
-  const [portions, setPortions] = useState(4)
+  const basePortions = recipe.servings ?? 4
+  const [portions, setPortions] = useState(basePortions)
+  const [useMetric, setUseMetric] = useState(true)
   const [aiEditOpen, setAiEditOpen] = useState(false)
-  const basePortions = 4
 
   const toggleIngredient = (index: number) => {
     const newChecked = new Set(checkedIngredients)
@@ -115,7 +118,7 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
               <h1 className="text-lg font-bold text-balance leading-tight">
                 {recipe.image} {recipe.name}
               </h1>
-              <div className="flex items-center justify-center gap-3 mt-0.5 text-primary-foreground/80">
+              <div className="flex items-center justify-center gap-3 mt-0.5 text-primary-foreground/80 flex-wrap">
                 <div className="flex items-center gap-1">
                   <Clock size={14} />
                   <span className="text-xs">{recipe.cooking_time} min</span>
@@ -138,6 +141,11 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
                     ))}
                   </div>
                 </div>
+                {recipe.calories_per_portion != null && (
+                  <span className="text-xs text-primary-foreground/70">
+                    ~{Math.round((recipe.calories_per_portion * portions) / basePortions / 10) * 10} kcal
+                  </span>
+                )}
               </div>
             </div>
             <div className="flex gap-1">
@@ -175,14 +183,25 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
               <CardContent className="p-1.5">
                 <div className="flex items-center justify-between mb-1.5">
                   <h2 className="text-base font-bold text-card-foreground">Ingredients</h2>
-                  <Badge variant="secondary" className="text-xs">
-                    {portions} {portions === 1 ? "portion" : "portions"}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setUseMetric(!useMetric)}
+                      className="text-xs px-1.5 py-0.5 rounded border border-border hover:bg-muted transition-colors text-muted-foreground"
+                      title="Toggle units"
+                    >
+                      {useMetric ? "g/ml" : "oz/cup"}
+                    </button>
+                    <Badge variant="secondary" className="text-xs">
+                      {portions} {portions === 1 ? "portion" : "portions"}
+                    </Badge>
+                  </div>
                 </div>
                 <div className="space-y-1">
                   {recipe.ingredients.map((ingredient, index) => {
                     const multiplier = portions / basePortions
-                    const scaledAmount = scaleAmount(ingredient.amount, multiplier)
+                    const scaledAmount = useMetric
+                      ? convertToMetric(scaleAmount(ingredient.amount, multiplier))
+                      : scaleAmount(ingredient.amount, multiplier)
 
                     return (
                       <div key={index} className="flex items-start gap-1.5">

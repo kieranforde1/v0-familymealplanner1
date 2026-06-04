@@ -54,16 +54,19 @@ export function RecipeCard({
             <h3 className="font-semibold text-sm leading-tight line-clamp-2 text-foreground">
               {recipe.name}
             </h3>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex items-center gap-2 mt-1 flex-wrap">
               <span className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Clock size={12} />
                 {recipe.cooking_time}m
               </span>
+              {recipe.calories_per_portion != null && (
+                <span className="text-xs text-muted-foreground">· ~{recipe.calories_per_portion} kcal</span>
+              )}
               {isSlowCooker && (
                 <span className="text-xs text-muted-foreground">🍲 Slow cooker</span>
               )}
               {recipe.times_planned > 0 && (
-                <span className="text-xs text-muted-foreground">·  {recipe.times_planned}x planned</span>
+                <span className="text-xs text-muted-foreground">· {recipe.times_planned}x planned</span>
               )}
             </div>
           </div>
