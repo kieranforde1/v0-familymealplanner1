@@ -35,8 +35,8 @@ import {
   AlertCircle,
   Camera,
   X,
-  Link,
 } from "@/components/icons"
+import { Link } from "lucide-react"
 import { parseRecipeText, parseRecipeJSON } from "@/lib/utils/recipe-parser"
 import { getRecipeEmoji } from "@/lib/utils/recipe-utils"
 import { EmojiPicker } from "@/components/emoji-picker"
