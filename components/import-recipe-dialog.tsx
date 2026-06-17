@@ -35,6 +35,7 @@ import {
   AlertCircle,
   Camera,
   X,
+  Link,
 } from "@/components/icons"
 import { parseRecipeText, parseRecipeJSON } from "@/lib/utils/recipe-parser"
 import { getRecipeEmoji } from "@/lib/utils/recipe-utils"
@@ -86,6 +87,8 @@ export function ImportRecipeDialog({ onAddRecipe }: ImportRecipeDialogProps) {
   const [imageFiles, setImageFiles] = useState<File[]>([])
   const [imagePreviewUrls, setImagePreviewUrls] = useState<string[]>([])
   const [isExtracting, setIsExtracting] = useState(false)
+  const [urlInput, setUrlInput] = useState("")
+  const [isExtractingUrl, setIsExtractingUrl] = useState(false)
 
   // Manual add state
   const [manualName, setManualName] = useState("")
@@ -505,6 +508,32 @@ Instructions:
     }
   }
 
+  const handleExtractFromUrl = async () => {
+    if (!urlInput.trim()) return
+    setIsExtractingUrl(true)
+    try {
+      const res = await fetch("/api/recipes/import-from-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: urlInput.trim() }),
+      })
+      const json = await res.json()
+      if (!res.ok || json.error) throw new Error(json.error ?? "Extraction failed")
+      const emoji = getRecipeEmoji(json.data.name)
+      setSelectedEmoji(emoji)
+      setParsedRecipe(json.data)
+      toast({ title: "Recipe extracted!", description: "Review and adjust before importing." })
+    } catch (err) {
+      toast({
+        title: "Extraction failed",
+        description: err instanceof Error ? err.message : "Could not extract a recipe from that URL.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsExtractingUrl(false)
+    }
+  }
+
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!manualName || !manualCookingTime || manualIngredients.length === 0 || manualInstructions.length === 0) return
@@ -550,7 +579,11 @@ Instructions:
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
+            <TabsTrigger value="url" className="flex items-center justify-center gap-1.5 px-1">
+              <Link className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline truncate">URL</span>
+            </TabsTrigger>
             <TabsTrigger value="image" className="flex items-center justify-center gap-1.5 px-1">
               <Camera className="h-4 w-4 shrink-0" />
               <span className="hidden sm:inline truncate">Photo</span>
@@ -572,6 +605,43 @@ Instructions:
               <span className="hidden sm:inline truncate">Batch</span>
             </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="url" className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="url-input">Recipe URL</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="url-input"
+                  type="url"
+                  placeholder="https://www.example.com/recipe/..."
+                  value={urlInput}
+                  onChange={(e) => setUrlInput(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleExtractFromUrl() }}
+                  className="flex-1"
+                />
+                <Button
+                  type="button"
+                  onClick={handleExtractFromUrl}
+                  disabled={!urlInput.trim() || isExtractingUrl}
+                >
+                  {isExtractingUrl ? (
+                    <>
+                      <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                      Fetching…
+                    </>
+                  ) : (
+                    <>
+                      <Wand2 className="h-4 w-4 mr-2" />
+                      Extract
+                    </>
+                  )}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Paste the URL of any recipe page — we'll extract the ingredients and steps automatically.
+              </p>
+            </div>
+          </TabsContent>
 
           <TabsContent value="single" className="space-y-4">
             <div className="space-y-2">
