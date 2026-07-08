@@ -1,5 +1,5 @@
 import type React from "react"
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import { Inter } from "next/font/google"
 import { Toaster } from "@/components/toaster"
 import { Suspense } from "react"
@@ -14,6 +14,21 @@ export const metadata: Metadata = {
   title: "Family Meal Planner",
   description: "Plan your family meals and generate shopping lists",
   generator: "v0.app",
+  applicationName: "Meal Planner",
+  appleWebApp: {
+    capable: true,
+    title: "Meal Planner",
+    statusBarStyle: "black-translucent",
+  },
+  other: {
+    // Next only emits the unprefixed "mobile-web-app-capable" tag; iOS Safari
+    // (pre-17.4) needs the apple- prefixed version to enable standalone mode.
+    "apple-mobile-web-app-capable": "yes",
+  },
+}
+
+export const viewport: Viewport = {
+  themeColor: "#F97316",
 }
 
 export default function RootLayout({
