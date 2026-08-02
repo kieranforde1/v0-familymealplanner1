@@ -668,12 +668,12 @@ export function WeeklyPlanning() {
                           }
 
                           return (
-                            <div key={recipeWithUseBy.recipe.id} className="border rounded-lg p-3 space-y-3">
+                            <div key={recipeWithUseBy.recipe.id} className="border rounded-lg p-4 space-y-3">
                               <div className="flex items-start gap-3">
                                 <span className="text-2xl">{recipeWithUseBy.recipe.image || "🍽️"}</span>
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-start justify-between gap-2">
-                                    <h4 className="font-medium break-words">{recipeWithUseBy.recipe.name}</h4>
+                                    <h4 className="font-serif font-semibold text-lg leading-snug tracking-tight break-words">{recipeWithUseBy.recipe.name}</h4>
                                     <Button
                                       variant="ghost"
                                       size="sm"
