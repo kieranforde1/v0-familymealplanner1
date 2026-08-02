@@ -181,7 +181,7 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
           <div className="lg:col-span-1">
             <Card className="bg-card sticky top-14">
               <CardContent className="p-4 sm:p-5">
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="flex items-center justify-between pb-3 mb-1 border-b border-border">
                   <h2 className="font-serif text-xl font-bold text-card-foreground">Ingredients</h2>
                   <div className="flex items-center gap-2">
                     <button
@@ -196,7 +196,7 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
                     </Badge>
                   </div>
                 </div>
-                <div className="space-y-2">
+                <div className="divide-y divide-border/60">
                   {recipe.ingredients.map((ingredient, index) => {
                     const multiplier = portions / basePortions
                     const scaledAmount = useMetric
@@ -204,28 +204,31 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
                       : scaleAmount(ingredient.amount, multiplier)
 
                     return (
-                      <div key={index} className="flex items-start gap-1.5">
+                      <div key={index} className="flex items-start gap-3 py-2.5">
                         <Checkbox
                           id={`ingredient-${index}`}
                           checked={checkedIngredients.has(index)}
                           onCheckedChange={() => toggleIngredient(index)}
-                          className="mt-0.5 h-4 w-4"
+                          className="mt-1 h-4 w-4 flex-shrink-0"
                         />
                         <label
                           htmlFor={`ingredient-${index}`}
-                          className={`text-sm leading-tight cursor-pointer flex-1 ${
+                          className={`flex-1 flex items-baseline justify-between gap-3 text-[15px] leading-relaxed cursor-pointer ${
                             checkedIngredients.has(index)
                               ? "line-through text-muted-foreground"
                               : "text-card-foreground"
                           }`}
                         >
-                          {ingredient.item} {scaledAmount}
+                          <span>{ingredient.item}</span>
+                          <span className="text-muted-foreground text-sm tabular-nums whitespace-nowrap">
+                            {scaledAmount}
+                          </span>
                         </label>
                       </div>
                     )
                   })}
                 </div>
-                <div className="mt-1.5 pt-1.5 border-t border-border">
+                <div className="mt-1 pt-3 border-t border-border">
                   <div className="text-xs text-muted-foreground">
                     {checkedIngredients.size} of {recipe.ingredients.length} checked
                   </div>
@@ -235,22 +238,24 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
           </div>
 
           <div className="lg:col-span-2">
-            <div className="space-y-2">
+            <div className="space-y-3">
               <h2 className="font-serif text-xl font-bold">Instructions</h2>
 
               <div className="space-y-3">
                 {recipe.instructions.map((instructionObj, index) => (
                   <Card key={index} className="border border-border">
-                    <CardContent className="p-3 sm:p-4">
-                      <div className="flex items-start gap-2">
+                    <CardContent className="p-4 sm:p-5">
+                      <div className="flex items-start gap-3">
                         {getStepIcon(instructionObj.instruction)}
                         <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-1">
+                          <div className="flex items-center gap-2 mb-1.5">
                             <Badge variant="secondary" className="text-xs px-2 py-0.5 h-5">
                               Step {index + 1}
                             </Badge>
                           </div>
-                          <p className="text-sm leading-snug text-pretty">{instructionObj.instruction}</p>
+                          <p className="text-base leading-relaxed text-pretty text-card-foreground">
+                            {instructionObj.instruction}
+                          </p>
                         </div>
                       </div>
                     </CardContent>

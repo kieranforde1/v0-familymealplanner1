@@ -68,7 +68,7 @@ function RecipeCard({
       {/* Recipe header */}
       <div className="bg-primary/8 px-4 py-3 border-b">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-semibold text-sm leading-tight">
+          <span className="font-serif font-semibold text-sm leading-tight">
             {recipe.image} {recipe.name}
           </span>
           <span className="text-xs text-muted-foreground whitespace-nowrap shrink-0">
