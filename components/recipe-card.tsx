@@ -36,25 +36,25 @@ export function RecipeCard({
 
   return (
     <Card
-      className={`cursor-pointer transition-all duration-150 hover:shadow-md hover:scale-[1.01] border-0 shadow-sm ${
+      className={`cursor-pointer transition-all duration-150 hover:shadow-md border border-border/60 shadow-none ${
         isSelected ? "ring-2 ring-primary bg-primary/5" : "bg-card"
       }`}
       onClick={() => onSelect?.(recipe)}
     >
-      <CardHeader className="p-3">
+      <CardHeader className="p-4 sm:p-5">
         {/* Top row: emoji block + title + action icons */}
         <div className="flex items-start gap-3">
           {/* Emoji block */}
-          <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-2xl leading-none">
+          <div className="flex-shrink-0 w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center text-2xl leading-none">
             {recipe.image}
           </div>
 
           {/* Title + meta */}
           <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-sm leading-tight line-clamp-2 text-foreground">
+            <h3 className="font-serif font-semibold text-base leading-snug line-clamp-2 text-foreground">
               {recipe.name}
             </h3>
-            <div className="flex items-center gap-2 mt-1 flex-wrap">
+            <div className="flex items-center gap-2.5 mt-1.5 flex-wrap">
               <span className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Clock size={12} />
                 {recipe.cooking_time}m

@@ -186,7 +186,7 @@ export function RecipeLibrary() {
         <ImportRecipeDialog onAddRecipe={addRecipe} />
       </div>
 
-      <div className="space-y-3 p-3 border rounded-lg bg-muted/30">
+      <div className="space-y-4 p-4 sm:p-6 border rounded-lg bg-muted/30">
         <div className="relative">
           <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">🔍</span>
           <Input
@@ -197,7 +197,7 @@ export function RecipeLibrary() {
           />
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-4">
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Cooking Time</label>
             <select
@@ -365,7 +365,7 @@ export function RecipeLibrary() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 lg:gap-8">
           {filteredRecipes.map(({ recipe, pantryMatch }) => (
             <div key={recipe.id} className="relative">
               <RecipeCard

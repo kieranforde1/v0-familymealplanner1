@@ -272,7 +272,7 @@ export function ShoppingList() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Shopping List</h2>
+        <h2 className="text-2xl sm:text-3xl font-serif font-bold tracking-tight">Shopping List</h2>
         {getTotalItems() > 0 && (
           <Button onClick={handleCopyShoppingList}>
             <span className="mr-2">📋</span>
@@ -359,7 +359,7 @@ export function ShoppingList() {
                   <div className="space-y-6">
                     {Array.from(filteredShoppingListByCategory.entries()).map(([category, items]) => (
                       <div key={category}>
-                        <h4 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground mb-3">
+                        <h4 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground mb-4">
                           {category}
                         </h4>
                         <div className="space-y-2">
@@ -489,16 +489,16 @@ export function ShoppingList() {
 
       {/* Recipe Sidebar */}
       <Sheet open={isRecipeSidebarOpen} onOpenChange={setIsRecipeSidebarOpen}>
-        <SheetContent className="w-full sm:max-w-md overflow-y-auto p-2">
+        <SheetContent className="w-full sm:max-w-md overflow-y-auto p-4">
           {selectedRecipe && (
-            <div className="space-y-2">
+            <div className="space-y-3">
               <div className="pb-1 border-b">
                 <div className="flex items-start justify-between gap-1.5">
                   <div className="flex items-start gap-1.5 flex-1">
                     <span className="text-base flex-shrink-0">{selectedRecipe.image}</span>
                     <div className="flex-1 min-w-0">
-                      <h2 className="font-semibold text-sm leading-tight">{selectedRecipe.name}</h2>
-                      <div className="flex items-center gap-2 text-[10px] text-muted-foreground mt-0.5">
+                      <h2 className="font-serif font-semibold text-sm leading-tight">{selectedRecipe.name}</h2>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
                         <span>⏱️ {selectedRecipe.cooking_time}min</span>
                       </div>
                     </div>
@@ -518,10 +518,10 @@ export function ShoppingList() {
                 <h3 className="font-semibold text-xs uppercase tracking-wide text-muted-foreground mb-1">
                   Ingredients
                 </h3>
-                <div className="space-y-0.5">
+                <div className="space-y-1">
                   {selectedRecipe.ingredients.map((ingredient, index) => (
-                    <div key={index} className="flex items-baseline gap-1.5 text-[11px] leading-tight">
-                      <span className="text-primary text-[8px]">●</span>
+                    <div key={index} className="flex items-baseline gap-2 text-xs leading-tight">
+                      <span className="text-primary text-xs">●</span>
                       <span className="font-medium min-w-[3rem]">{ingredient.amount}</span>
                       <span className="flex-1">{ingredient.item}</span>
                     </div>
@@ -533,13 +533,13 @@ export function ShoppingList() {
                 <h3 className="font-semibold text-xs uppercase tracking-wide text-muted-foreground mb-1">
                   Instructions
                 </h3>
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {selectedRecipe.instructions.map((instruction, index) => (
-                    <div key={index} className="flex gap-1.5">
-                      <div className="flex-shrink-0 w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[9px] font-bold mt-0.5">
+                    <div key={index} className="flex gap-2">
+                      <div className="flex-shrink-0 w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold mt-0.5">
                         {index + 1}
                       </div>
-                      <p className="text-[11px] leading-snug flex-1">
+                      <p className="text-xs leading-snug flex-1">
                         {typeof instruction === "string" ? instruction : instruction.instruction}
                       </p>
                     </div>

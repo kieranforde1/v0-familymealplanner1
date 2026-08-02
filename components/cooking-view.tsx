@@ -103,7 +103,7 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
     )}
     <div className="fixed inset-0 bg-background z-50 overflow-auto">
       <div className="sticky top-0 bg-gradient-to-b from-primary to-primary/90 text-primary-foreground shadow-lg z-10">
-        <div className="container mx-auto px-3 py-1.5">
+        <div className="container mx-auto px-4 sm:px-6 py-3 sm:py-4">
           <div className="flex items-center justify-between">
             <Button
               variant="ghost"
@@ -115,7 +115,7 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
               Back
             </Button>
             <div className="text-center flex-1 mx-4">
-              <h1 className="text-lg font-bold text-balance leading-tight">
+              <h1 className="text-2xl sm:text-3xl font-serif font-bold text-balance leading-tight">
                 {recipe.image} {recipe.name}
               </h1>
               <div className="flex items-center justify-center gap-3 mt-0.5 text-primary-foreground/80 flex-wrap">
@@ -176,13 +176,13 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
         </div>
       </div>
 
-      <div className="container mx-auto px-3 py-2 max-w-6xl">
-        <div className="grid lg:grid-cols-3 gap-3">
+      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-6xl">
+        <div className="grid lg:grid-cols-3 gap-6 lg:gap-8">
           <div className="lg:col-span-1">
             <Card className="bg-card sticky top-14">
-              <CardContent className="p-1.5">
+              <CardContent className="p-4 sm:p-5">
                 <div className="flex items-center justify-between mb-1.5">
-                  <h2 className="text-base font-bold text-card-foreground">Ingredients</h2>
+                  <h2 className="font-serif text-xl font-bold text-card-foreground">Ingredients</h2>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setUseMetric(!useMetric)}
@@ -196,7 +196,7 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
                     </Badge>
                   </div>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-2">
                   {recipe.ingredients.map((ingredient, index) => {
                     const multiplier = portions / basePortions
                     const scaledAmount = useMetric
@@ -236,12 +236,12 @@ export function CookingView({ recipe, onClose, onEdit, onUpdateRecipe }: Cooking
 
           <div className="lg:col-span-2">
             <div className="space-y-2">
-              <h2 className="text-base font-bold">Instructions</h2>
+              <h2 className="font-serif text-xl font-bold">Instructions</h2>
 
-              <div className="space-y-2">
+              <div className="space-y-3">
                 {recipe.instructions.map((instructionObj, index) => (
                   <Card key={index} className="border border-border">
-                    <CardContent className="p-1">
+                    <CardContent className="p-3 sm:p-4">
                       <div className="flex items-start gap-2">
                         {getStepIcon(instructionObj.instruction)}
                         <div className="flex-1">
