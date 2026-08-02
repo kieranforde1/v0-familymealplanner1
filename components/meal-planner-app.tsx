@@ -70,18 +70,18 @@ export function MealPlannerApp() {
     <div className="min-h-screen bg-background flex flex-col">
       {/* App header */}
       <header className="border-b bg-card sticky top-0 z-40 shadow-sm">
-        <div className="container mx-auto px-4 py-3 flex items-center justify-between">
-          <h1 className="text-xl font-bold text-primary tracking-tight">🍽 Family Meal Planner</h1>
+        <div className="container mx-auto px-4 sm:px-6 py-4 sm:py-5 flex items-center justify-between">
+          <h1 className="text-2xl sm:text-3xl font-serif font-bold text-primary tracking-tight">🍽 Family Meal Planner</h1>
           {/* Desktop tab bar */}
           <nav className="hidden sm:flex gap-1">
             {TABS.map((tab) => (
               <button
                 key={tab.value}
                 onClick={() => handleTabChange(tab.value)}
-                className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                className={`px-3 py-1.5 text-sm font-medium border-b-2 transition-colors ${
                   activeTab === tab.value
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    ? "border-primary text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {tab.fullLabel}
@@ -92,14 +92,14 @@ export function MealPlannerApp() {
       </header>
 
       {/* Main content — add bottom padding on mobile for nav bar */}
-      <main className="flex-1 container mx-auto px-4 py-6 pb-24 sm:pb-6">
+      <main className="flex-1 container mx-auto px-4 sm:px-6 py-8 sm:py-10 pb-24 sm:pb-10">
         {activeTab === "planning" && <WeeklyPlanning />}
         {activeTab === "shopping" && <ShoppingList />}
         {activeTab === "recipes" && <RecipeLibrary />}
       </main>
 
       {/* Mobile bottom navigation */}
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-card border-t shadow-lg">
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-card border-t shadow-sm">
         <div className="flex">
           {TABS.map((tab) => {
             const active = activeTab === tab.value

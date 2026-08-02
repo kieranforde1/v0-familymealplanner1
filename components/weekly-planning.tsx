@@ -193,7 +193,7 @@ function RecipeLibrarySidebar({
           >
             <div className="flex items-start gap-2">
               <div className="flex-1 min-w-0">
-                <h4 className="font-medium leading-snug break-words text-base">{recipe.name}</h4>
+                <h4 className="font-serif font-medium leading-snug break-words text-base sm:text-lg">{recipe.name}</h4>
                 <div className="flex items-center gap-2 mt-1 flex-wrap">
                   <Badge variant="outline" className="text-xs">
                     {recipe.cooking_time}m
@@ -516,7 +516,7 @@ export function WeeklyPlanning() {
         <div className="p-4 space-y-6">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-4 flex-wrap">
-              <h2 className="text-2xl font-bold">Meal Planning</h2>
+              <h2 className="text-2xl sm:text-3xl font-serif font-bold tracking-tight">Meal Planning</h2>
               {!sidebarOpen && (
                 <Button variant="outline" size="sm" onClick={() => setSidebarOpen(true)}>
                   <span className="mr-2">📋</span>

@@ -12,8 +12,8 @@
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.22 0.018 30);
 
-  /* Richer, deeper coral — more vibrant on mobile */
-  --primary: oklch(0.60 0.22 30);
+  /* Softened coral — editorial accent, not a solid fill color */
+  --primary: oklch(0.58 0.16 30);
   --primary-foreground: oklch(0.99 0.005 85);
 
   /* Fresh teal secondary */
@@ -23,8 +23,8 @@
   --muted: oklch(0.94 0.012 60);
   --muted-foreground: oklch(0.50 0.012 30);
 
-  /* Richer teal accent */
-  --accent: oklch(0.66 0.16 185);
+  /* Softened teal accent */
+  --accent: oklch(0.64 0.12 185);
   --accent-foreground: oklch(0.99 0.005 85);
 
   --destructive: oklch(0.58 0.22 25);
@@ -32,11 +32,11 @@
 
   --border: oklch(0.91 0.010 60);
   --input: oklch(0.91 0.010 60);
-  --ring: oklch(0.60 0.22 30);
+  --ring: oklch(0.58 0.16 30);
 
   /* Chart colors */
-  --chart-1: oklch(0.60 0.22 30);
-  --chart-2: oklch(0.66 0.16 185);
+  --chart-1: oklch(0.58 0.16 30);
+  --chart-2: oklch(0.64 0.12 185);
   --chart-3: oklch(0.70 0.16 120);
   --chart-4: oklch(0.65 0.18 60);
   --chart-5: oklch(0.60 0.15 280);
@@ -45,12 +45,12 @@
 
   --sidebar: oklch(0.99 0.005 85);
   --sidebar-foreground: oklch(0.25 0.015 30);
-  --sidebar-primary: oklch(0.62 0.19 35);
+  --sidebar-primary: oklch(0.60 0.14 35);
   --sidebar-primary-foreground: oklch(0.99 0.005 85);
   --sidebar-accent: oklch(0.95 0.01 85);
   --sidebar-accent-foreground: oklch(0.25 0.015 30);
   --sidebar-border: oklch(0.9 0.01 85);
-  --sidebar-ring: oklch(0.62 0.19 35);
+  --sidebar-ring: oklch(0.60 0.14 35);
 }
 
 .dark {
@@ -62,8 +62,8 @@
   --popover: oklch(0.22 0.015 30);
   --popover-foreground: oklch(0.97 0.005 85);
 
-  /* Brighter coral in dark mode for visibility */
-  --primary: oklch(0.7 0.2 35);
+  /* Softened coral in dark mode */
+  --primary: oklch(0.68 0.15 35);
   --primary-foreground: oklch(0.18 0.01 30);
 
   --secondary: oklch(0.3 0.02 180);
@@ -72,8 +72,8 @@
   --muted: oklch(0.28 0.015 30);
   --muted-foreground: oklch(0.65 0.01 85);
 
-  /* Vibrant teal accent in dark mode */
-  --accent: oklch(0.65 0.16 185);
+  /* Softened teal accent in dark mode */
+  --accent: oklch(0.63 0.12 185);
   --accent-foreground: oklch(0.18 0.01 30);
 
   --destructive: oklch(0.6 0.24 25);
@@ -81,26 +81,27 @@
 
   --border: oklch(0.3 0.015 30);
   --input: oklch(0.3 0.015 30);
-  --ring: oklch(0.7 0.2 35);
+  --ring: oklch(0.68 0.15 35);
 
-  --chart-1: oklch(0.7 0.2 35);
-  --chart-2: oklch(0.65 0.16 185);
+  --chart-1: oklch(0.68 0.15 35);
+  --chart-2: oklch(0.63 0.12 185);
   --chart-3: oklch(0.68 0.18 120);
   --chart-4: oklch(0.72 0.19 60);
   --chart-5: oklch(0.63 0.17 280);
 
   --sidebar: oklch(0.2 0.01 30);
   --sidebar-foreground: oklch(0.97 0.005 85);
-  --sidebar-primary: oklch(0.7 0.2 35);
+  --sidebar-primary: oklch(0.68 0.15 35);
   --sidebar-primary-foreground: oklch(0.18 0.01 30);
   --sidebar-accent: oklch(0.28 0.015 30);
   --sidebar-accent-foreground: oklch(0.97 0.005 85);
   --sidebar-border: oklch(0.3 0.015 30);
-  --sidebar-ring: oklch(0.7 0.2 35);
+  --sidebar-ring: oklch(0.68 0.15 35);
 }
 
 @theme inline {
-  /* optional: --font-sans, --font-serif, --font-mono if they are applied in the layout.tsx */
+  --font-sans: var(--font-inter);
+  --font-serif: var(--font-playfair);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
