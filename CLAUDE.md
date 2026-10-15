@@ -2,7 +2,7 @@
 
 ## Stack
 - **Frontend**: Next.js (App Router), Tailwind CSS, shadcn/ui
-- **Database**: Supabase (project: `supabase-indigo-book`)
+- **Database**: Supabase (project ref: `zqerszetpkmsnpbfminh`, i.e. `https://zqerszetpkmsnpbfminh.supabase.co`). The dashboard display name is cosmetic and can be changed freely without affecting the ref, URL, or any env vars.
 - **Deployment**: Vercel, deploying from `main` branch
 - **Package manager**: pnpm
 
@@ -32,6 +32,9 @@ GRANT ALL ON TABLE your_table_name TO anon, authenticated, service_role;
 ```
 
 Existing tables created before May 30, 2026 are unaffected.
+
+## Keeping Supabase awake
+Supabase's free tier auto-pauses a project after 7 days with no database activity. `vercel.json` defines a Cron Job that hits `GET /api/cron/keep-alive` (`app/api/cron/keep-alive/route.ts`) twice a week, which runs a trivial read query against the `recipes` table — enough to count as activity and prevent the pause. If this ever needs to move to a different schedule or endpoint, keep the interval comfortably under 7 days.
 
 ## Key Conventions
 - **Units**: Ingredient amounts are converted to metric (g/ml) at parse time in `lib/utils/recipe-parser.ts`. The cooking view also does display-time conversion via `lib/utils/unit-conversion.ts` for any older recipes stored in imperial.
