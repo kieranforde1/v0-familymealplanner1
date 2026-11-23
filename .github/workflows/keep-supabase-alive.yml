@@ -12,7 +12,7 @@ jobs:
       - name: Ping keep-alive endpoint
         run: |
           response=$(curl -s -o /tmp/body.txt -w "%{http_code}" \
-            https://v0-familymealplanner1.vercel.app/api/cron/keep-alive)
+            https://mealplanner1.vercel.app/api/cron/keep-alive)
           echo "Response: $(cat /tmp/body.txt)"
           if [ "$response" != "200" ]; then
             echo "Keep-alive failed with HTTP $response"
