@@ -1,35 +1,93 @@
-# v0-familymealplanner1
+# Family Meal Planner
 
-This is a [Next.js](https://nextjs.org) project bootstrapped with [v0](https://v0.app).
+A meal planner for one household. Keep your recipes in one place, pick the week's meals and get a shopping list.
 
-## Built with v0
+<!-- Add screenshots at these paths, then uncomment:
+![The weekly plan](docs/screenshot-1.png)
+![The recipe library](docs/screenshot-2.png)
+-->
 
-This repository is linked to a [v0](https://v0.app) project. You can continue developing by visiting the link below -- start new chats to make changes, and v0 will push commits directly to this repo. Every merge to `main` will automatically deploy.
+## What it does
 
-[Continue working on v0 →](https://v0.app/chat/projects/prj_Atldf8biK4dFdT5DiDYD5D5iBQpP)
+- **Weekly plan.** Choose meals from your library and turn them into a shopping list.
+- **Shopping list.** Ingredients from the recipes you picked, in shop sections such as dairy and freezer.
+- **Recipe library.** Search, rate and filter by cooking time, protein, diet, popularity or what's in your pantry.
+- **Add recipes your way.** Import from a web page or photos, paste text or JSON, or type one in. Claude reads pages and photos, and you review the result before saving.
+- **Cooking view.** Scales ingredients to the number of portions and converts them to metric.
+- **Edit with AI.** Ask Claude for suggestions, a specific change or a calorie estimate.
+- **Version history.** Go back to an earlier version of a recipe.
+- **Works like an app.** Add it to your phone's home screen.
 
-## Getting Started
+## Built with
 
-First, run the development server:
+Next.js 16, React 19, Tailwind CSS, shadcn/ui, Supabase, the Claude API and Vercel. Started in v0.
+
+## Make your own copy
+
+Click **Use this template** on GitHub, or fork the repo. Then follow the steps below.
+
+### 1. Set up Supabase
+
+Create a project at [supabase.com](https://supabase.com). Open the SQL editor and run these files from `scripts/`, in this order:
+
+1. `001_create_tables.sql`
+2. `002_create_shopping_lists.sql`
+3. `004_add_rating_and_times_planned.sql`
+4. `005_add_recipe_versions.sql`
+5. `006_add_recipe_servings.sql`
+6. `007_add_recipe_calories.sql`
+7. `008_grant_access.sql`
+
+Skip `002_seed_sample_data.sql`, `003_disable_email_confirmation.sql` and `supabase/migrations/`. They're from an older version that had user accounts.
+
+### 2. Fill in the environment variables
+
+Copy the example file, then fill it in:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+cp .env.example .env.local
+```
+
+| Variable | What it's for |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase project. Both are public by design. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Full access to your database. Keep it secret. |
+| `ANTHROPIC_API_KEY` | The AI recipe features. |
+| `APP_PASSPHRASE` | What you type to log in. At least 12 characters. |
+| `SESSION_SECRET` | Signs the login cookie. At least 32 characters. |
+| `CRON_SECRET` | Lets the keep-alive job in. Use a long random value. |
+
+To make a long random value:
+
+```bash
+openssl rand -hex 32
+```
+
+### 3. Run it
+
+```bash
+pnpm install
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3000>.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 4. Put it online
 
-## Learn More
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fkieranforde1%2Fv0-familymealplanner1&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY,ANTHROPIC_API_KEY,APP_PASSPHRASE,SESSION_SECRET,CRON_SECRET)
 
-To learn more, take a look at the following resources:
+Supabase pauses free projects after 7 days without activity, so Vercel pings the database every two days. A GitHub Actions workflow does the same daily as a backup. To use it, add two repository secrets: `APP_URL` (your site's address) and `CRON_SECRET` (the same value as in Vercel). If you don't want it, delete `.github/workflows/keep-supabase-alive.yml`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-- [v0 Documentation](https://v0.app/docs) - learn about v0 and how to use it.
+## How the login works
 
-<a href="https://v0.app/chat/api/kiro/clone/kieranforde1/v0-familymealplanner1" alt="Open in Kiro"><img src="https://pdgvvgmkdvyeydso.public.blob.vercel-storage.com/open%20in%20kiro.svg?sanitize=true" /></a>
+There's one passphrase for the whole household. `proxy.ts` checks every page and API route for a signed cookie, which lasts 90 days. If the passphrase or secret is missing, nobody gets in. To log everyone out, change `APP_PASSPHRASE`.
+
+After 10 wrong tries an address has to wait 15 minutes. That count is kept in each server's memory, so it slows guessing but doesn't stop it. Use a long passphrase.
+
+To check the login after a change:
+
+1. Open the site in a private window. You should see the login page.
+2. Open `/api/recipes`. You should see `{"error":"Not logged in"}`.
+3. Log in with a wrong passphrase. You should see an error.
+4. Log in with the right one. You should see your recipes.
+5. In a private window, open `/api/cron/keep-alive`. You should see `{"error":"Unauthorized"}`.
