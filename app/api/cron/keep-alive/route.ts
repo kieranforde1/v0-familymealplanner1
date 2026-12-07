@@ -1,13 +1,18 @@
 import { supabaseAdmin } from "@/lib/supabase/server"
+import { isCronRequest } from "@/lib/session"
 import { NextResponse } from "next/server"
 
 export const dynamic = "force-dynamic"
 
 // Supabase's free tier pauses a project after 7 days with no database
-// activity. A Vercel Cron Job (see vercel.json) hits this route every few
-// days to run a trivial read query, which counts as activity and keeps the
-// project from being paused.
-export async function GET() {
+// activity. Vercel Cron (vercel.json) and a GitHub Actions workflow both call
+// this route with "Authorization: Bearer <CRON_SECRET>". It runs a trivial read
+// query, which counts as activity and keeps the project from being paused.
+export async function GET(request: Request) {
+  if (!isCronRequest(request)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
   try {
     const { error } = await supabaseAdmin.from("recipes").select("id").limit(1)
 
