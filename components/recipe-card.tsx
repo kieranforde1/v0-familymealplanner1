@@ -18,6 +18,8 @@ interface RecipeCardProps {
   onRatingChange?: (recipeId: string, rating: number | null) => void
   isSelected?: boolean
   showActions?: boolean
+  // From saved Ocado prices; partial when some ingredients have no price yet
+  cost?: { perPortionPence: number; priced: number; ingredients: number }
 }
 
 export function RecipeCard({
@@ -31,6 +33,7 @@ export function RecipeCard({
   onRatingChange,
   isSelected = false,
   showActions = true,
+  cost,
 }: RecipeCardProps) {
   const isSlowCooker = isSlowCookerRecipe(recipe)
 
@@ -61,6 +64,14 @@ export function RecipeCard({
               </span>
               {recipe.calories_per_portion != null && (
                 <span className="text-xs text-muted-foreground">· ~{recipe.calories_per_portion} kcal</span>
+              )}
+              {cost && (
+                <span
+                  className="text-xs text-muted-foreground"
+                  title={`Priced ${cost.priced} of ${cost.ingredients} ingredients from saved Ocado prices`}
+                >
+                  · {cost.priced < cost.ingredients ? "from " : ""}£{(cost.perPortionPence / 100).toFixed(2)}/portion
+                </span>
               )}
               {isSlowCooker && (
                 <span className="text-xs text-muted-foreground">🍲 Slow cooker</span>

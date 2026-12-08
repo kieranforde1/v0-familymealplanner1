@@ -1,4 +1,5 @@
-import { loadLinkedProducts, loadNeeds, loadSettings } from "@/lib/ocado/db"
+import type { Json } from "@/lib/supabase/database.types"
+import { loadLinkedProducts, loadNeeds, loadSettings, loadWeeklyUsage } from "@/lib/ocado/db"
 import { buildPlan, carryOverChoices, planTotal, type PlanItem } from "@/lib/ocado/plan"
 import { supabaseAdmin } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
@@ -29,8 +30,12 @@ export async function POST(req: Request) {
     const { list, needs } = await loadNeeds(body?.listId)
     if (!list) return NextResponse.json({ error: "Shopping list not found" }, { status: 404 })
 
-    const [products, settings] = await Promise.all([loadLinkedProducts(needs.map((n) => n.key)), loadSettings()])
-    let items = buildPlan(needs, products, settings)
+    const [products, settings, usage] = await Promise.all([
+      loadLinkedProducts(needs.map((n) => n.key)),
+      loadSettings(),
+      loadWeeklyUsage(list.id),
+    ])
+    let items = buildPlan(needs, products, settings, usage)
 
     let previous: { id: string; items: PlanItem[] } | null = null
     if (typeof body?.runId === "string") {
@@ -40,7 +45,7 @@ export async function POST(req: Request) {
     }
     if (previous) items = carryOverChoices(items, previous.items ?? [])
 
-    const row = { shopping_list_id: list.id, items, total_pence: planTotal(items), updated_at: new Date().toISOString() }
+    const row = { shopping_list_id: list.id, items: items as unknown as NonNullable<Json>, total_pence: planTotal(items), updated_at: new Date().toISOString() }
     const { data, error } = previous
       ? await supabaseAdmin.from("basket_runs").update({ ...row, status: "draft" }).eq("id", previous.id).select().single()
       : await supabaseAdmin.from("basket_runs").insert({ ...row, status: "draft" }).select().single()

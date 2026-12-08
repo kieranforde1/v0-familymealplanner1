@@ -68,7 +68,7 @@ $("find").addEventListener("click", async () => {
       $("status").textContent = `Searching ${n + 1}/${missing.length}: ${item.name}`
       const products = await inOcado(tab, "searchProducts", item.name)
       if (products?.length) {
-        await app("/api/ocado/products", { method: "POST", body: JSON.stringify({ ingredientKey: item.ingredientKey, products }) })
+        await app("/api/ocado/products", { method: "POST", body: JSON.stringify({ ingredientKey: item.ingredientKey, products, check: true }) })
       }
     }
     run = await app("/api/ocado/plan", { method: "POST", body: JSON.stringify({ listId: run.shopping_list_id, runId: run.id }) })

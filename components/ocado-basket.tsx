@@ -22,7 +22,15 @@ interface BasketRun {
   id: string
   items: PlanItem[]
   total_pence: number
-  status: "draft" | "approved" | "pushed"
+  status: "draft" | "approved" | "pushed" | "bought"
+}
+
+interface HistoryRow {
+  id: string
+  date: string
+  totalPence: number
+  status: "pushed" | "bought"
+  listName: string | null
 }
 
 interface OcadoBasketProps {
@@ -50,6 +58,8 @@ export function OcadoBasket({ open, onOpenChange, shoppingListId, shoppingListNa
   const [busy, setBusy] = useState(false)
   const [settings, setSettings] = useState<SelectionSettings>(DEFAULT_SETTINGS)
   const [pasteText, setPasteText] = useState("")
+  const [checkMatches, setCheckMatches] = useState(true)
+  const [history, setHistory] = useState<HistoryRow[]>([])
 
   const build = useCallback(
     async (runId?: string) => {
@@ -73,6 +83,7 @@ export function OcadoBasket({ open, onOpenChange, shoppingListId, shoppingListNa
     if (!open) return
     build()
     api<SelectionSettings>("/api/ocado/settings").then(setSettings).catch(() => {})
+    api<HistoryRow[]>("/api/ocado/history").then(setHistory).catch(() => {})
     // Only when the sheet opens or the list changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, shoppingListId])
@@ -110,13 +121,19 @@ export function OcadoBasket({ open, onOpenChange, shoppingListId, shoppingListNa
     }
   }
 
-  const addProducts = async (ingredientKey: string, products: unknown[]) => {
-    const result = await api<{ saved: number; problems: string[] }>("/api/ocado/products", {
-      method: "POST",
-      body: JSON.stringify({ ingredientKey, products }),
-    })
+  const addProducts = async (ingredientKey: string, products: unknown[], check = false) => {
+    const result = await api<{ saved: number; problems: string[]; removed: string[]; checked: boolean }>(
+      "/api/ocado/products",
+      { method: "POST", body: JSON.stringify({ ingredientKey, products, check }) },
+    )
     if (result.problems.length) {
       toast({ title: `Skipped ${result.problems.length} product(s)`, description: result.problems.join("\n"), variant: "destructive" })
+    }
+    if (result.removed.length) {
+      toast({ title: `Left out ${result.removed.length} that aren't ${ingredientKey}`, description: result.removed.join(", ") })
+    }
+    if (check && !result.checked) {
+      toast({ title: "Couldn't check matches with Claude", description: "All products were saved; review them." })
     }
     return result.saved
   }
@@ -142,7 +159,7 @@ export function OcadoBasket({ open, onOpenChange, shoppingListId, shoppingListNa
     setBusy(true)
     try {
       let saved = 0
-      for (const [key, products] of byIngredient) saved += await addProducts(key, products)
+      for (const [key, products] of byIngredient) saved += await addProducts(key, products, checkMatches)
       toast({ title: `Saved ${saved} product(s)` })
       setPasteText("")
       await build(run?.id)
@@ -160,6 +177,24 @@ export function OcadoBasket({ open, onOpenChange, shoppingListId, shoppingListNa
       toast({ title: "Rules saved" })
     } catch (error) {
       toast({ title: "Couldn't save the rules", description: String((error as Error).message), variant: "destructive" })
+    }
+  }
+
+  const markBought = async () => {
+    if (!run) return
+    setBusy(true)
+    try {
+      const result = await api<{ pantryUpdates: string[] }>(`/api/ocado/plan/${run.id}/bought`, { method: "POST" })
+      setRun({ ...run, status: "bought" })
+      toast({
+        title: "Marked as bought",
+        description: result.pantryUpdates.length ? `Pantry: ${result.pantryUpdates.join(", ")}` : "No pantry changes.",
+      })
+      api<HistoryRow[]>("/api/ocado/history").then(setHistory).catch(() => {})
+    } catch (error) {
+      toast({ title: "Couldn't mark as bought", description: String((error as Error).message), variant: "destructive" })
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -221,6 +256,12 @@ ${planAsText(items)}`,
               Copy product search ({missing.length})
             </Button>
           )}
+          {run && run.status !== "bought" && toBuy.some((i) => i.choice) && (
+            <Button size="sm" variant="outline" onClick={markBought} disabled={busy} title="Adds leftovers of things that keep to the pantry">
+              Mark as bought
+            </Button>
+          )}
+          {run?.status === "bought" && <Badge variant="secondary">Bought</Badge>}
           <div className="ml-auto text-sm">
             <span className="text-muted-foreground">Total </span>
             <span className="font-semibold">{formatPence(total)}</span>
@@ -244,9 +285,15 @@ ${planAsText(items)}`,
               rows={4}
               className="font-mono text-xs"
             />
-            <Button size="sm" onClick={importPasted} disabled={!pasteText.trim() || busy}>
-              Save products
-            </Button>
+            <div className="flex items-center gap-3">
+              <Button size="sm" onClick={importPasted} disabled={!pasteText.trim() || busy}>
+                Save products
+              </Button>
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Checkbox checked={checkMatches} onCheckedChange={(v) => setCheckMatches(v === true)} />
+                Ask Claude to leave out products that aren&apos;t the ingredient
+              </label>
+            </div>
           </CollapsibleContent>
         </Collapsible>
 
@@ -257,14 +304,16 @@ ${planAsText(items)}`,
           <CollapsibleContent className="space-y-3 pt-2">
             <p className="text-xs text-muted-foreground">
               A product can be picked if it costs no more than the cheapest option plus the larger of the two allowances. For
-              food that doesn&apos;t keep, it also can&apos;t buy more than the set multiple of what&apos;s needed.
+              food that doesn&apos;t keep, it also can&apos;t buy more than the set multiple of what&apos;s needed. &quot;wks&quot;
+              lets a bigger pack win for things you use regularly: up to that many weeks of your usual use, based on your
+              last 12 weeks of plans.
             </p>
             {(Object.keys(SHELF_LIFE_LABELS) as ShelfLife[]).map((life) => {
               const rule = settings.rules[life]
               const set = (change: Partial<typeof rule>) =>
                 setSettings({ ...settings, rules: { ...settings.rules, [life]: { ...rule, ...change } } })
               return (
-                <div key={life} className="grid grid-cols-4 gap-2 items-center text-sm">
+                <div key={life} className="grid grid-cols-5 gap-2 items-center text-sm">
                   <span>{SHELF_LIFE_LABELS[life]}</span>
                   <label className="flex items-center gap-1">
                     £
@@ -301,6 +350,17 @@ ${planAsText(items)}`,
                     />
                     ×
                   </label>
+                  <label className="flex items-center gap-1" title="Weeks of your usual use a bigger pack may cover">
+                    <Input
+                      type="number"
+                      step="1"
+                      min="0"
+                      value={rule.futureWeeks ?? 0}
+                      onChange={(e) => set({ futureWeeks: Number(e.target.value) || 0 })}
+                      className="h-8"
+                    />
+                    wks
+                  </label>
                 </div>
               )
             })}
@@ -309,6 +369,37 @@ ${planAsText(items)}`,
             </Button>
           </CollapsibleContent>
         </Collapsible>
+
+        {history.length > 0 && (
+          <Collapsible className="mb-4">
+            <CollapsibleTrigger className="flex items-center gap-1 text-sm font-medium">
+              <ChevronDown className="h-4 w-4" /> Spend history
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pt-2 text-sm">
+              {(() => {
+                const recent = history.slice(0, 4)
+                const avg = recent.reduce((s, h) => s + h.totalPence, 0) / recent.length
+                return (
+                  <p className="text-xs text-muted-foreground mb-2">
+                    Average of the last {recent.length}: {formatPence(avg)}
+                  </p>
+                )
+              })()}
+              <ul className="space-y-1">
+                {history.map((h) => (
+                  <li key={h.id} className="flex justify-between gap-2">
+                    <span>
+                      {new Date(h.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                      {h.listName ? ` · ${h.listName}` : ""}
+                      {h.status === "pushed" ? <span className="text-muted-foreground"> (in basket)</span> : null}
+                    </span>
+                    <span className="font-medium">{formatPence(h.totalPence)}</span>
+                  </li>
+                ))}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
+        )}
 
         {!run && busy && (
           <div className="flex justify-center py-10">

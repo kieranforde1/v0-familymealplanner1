@@ -453,6 +453,23 @@ export function WeeklyPlanning() {
 
   const selectedRecipes = selectedGroup?.recipes.filter((r) => r.recipe && r.recipe.id) || []
 
+  // Recipes that use up leftovers recorded in the pantry (items with a known amount)
+  const useItUp = useMemo(() => {
+    const leftovers = pantryItems.filter((p) => p.qty != null && p.qty > 0).map((p) => p.item)
+    if (leftovers.length === 0) return []
+    return recipes
+      .filter((r) => !selectedRecipeIds.includes(r.id))
+      .map((recipe) => {
+        const uses = leftovers.filter((item) =>
+          getRecipePantryMatch(recipe.ingredients.map((i) => i.item), [item]).matched > 0,
+        )
+        return { recipe, uses }
+      })
+      .filter((r) => r.uses.length > 0)
+      .sort((a, b) => b.uses.length - a.uses.length || (b.recipe.rating ?? 0) - (a.recipe.rating ?? 0))
+      .slice(0, 3)
+  }, [recipes, pantryItems, selectedRecipeIds.join(",")])
+
   const totalCookingTime = selectedRecipes.reduce((total, recipeWithUseBy) => {
     if (!recipeWithUseBy.recipe || typeof recipeWithUseBy.recipe.cooking_time !== "number") {
       return total
@@ -666,6 +683,24 @@ export function WeeklyPlanning() {
                     </div>
                   </CardHeader>
                   <CardContent>
+                    {useItUp.length > 0 && (
+                      <div className="mb-4 rounded-lg border border-dashed p-3">
+                        <p className="text-xs font-medium text-muted-foreground mb-2">Use up what&apos;s left over</p>
+                        <div className="flex flex-col gap-1.5">
+                          {useItUp.map(({ recipe, uses }) => (
+                            <div key={recipe.id} className="flex items-center justify-between gap-2 text-sm">
+                              <span className="min-w-0 truncate">
+                                {recipe.image} {recipe.name}
+                                <span className="text-xs text-muted-foreground"> · uses {uses.join(", ")}</span>
+                              </span>
+                              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => handleAddRecipe(recipe)}>
+                                + Add
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     {selectedRecipes.length === 0 ? (
                       <div className="text-center py-6">
                         <p className="text-muted-foreground mb-4">No recipes in {group.name} yet.</p>

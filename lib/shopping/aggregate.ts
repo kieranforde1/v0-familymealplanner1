@@ -29,9 +29,21 @@ export interface Need {
   // Amounts that couldn't be added into `quantity` ("to taste", or "1 bunch" next to "30 g").
   extras: string[]
   recipes: string[]
+  // Nothing to buy: the pantry has it (all of it, when amounts are known)
   inPantry: boolean
-  // "550 g + to taste"
+  // Part of the amount covered by the pantry, when the pantry records how much is left
+  fromPantry: Quantity | null
+  pantryItemId: string | null
+  // "550 g + to taste"; says when part comes from the pantry
   display: string
+}
+
+// A pantry item. qty/unit are optional: without them it just means "we have some".
+export interface PantryStock {
+  id?: string
+  item: string
+  qty?: number | null
+  unit?: "g" | "ml" | "each" | null
 }
 
 // Things sold both fresh and as a dried spice or herb. "Ground ginger" must not
@@ -124,15 +136,16 @@ function combine(key: string, quantities: Quantity[]): { total: Quantity | null;
 
 /**
  * @param recipes   recipes in the plan
- * @param pantry    names of pantry items (things already in the house)
+ * @param pantry    pantry items (names, or items with how much is left)
  * @param portions  optional: portions wanted per recipe name; amounts scale from each recipe's own servings
  */
 export function aggregateNeeds(
   recipes: AggregateRecipe[],
-  pantry: string[] = [],
+  pantry: Array<string | PantryStock> = [],
   portions: Record<string, number> = {},
 ): Need[] {
   const buckets = new Map<string, Bucket>()
+  const stock: PantryStock[] = pantry.map((p) => (typeof p === "string" ? { item: p } : p))
 
   for (const recipe of recipes) {
     const base = recipe.servings && recipe.servings > 0 ? recipe.servings : 4
@@ -166,16 +179,42 @@ export function aggregateNeeds(
   for (const b of buckets.values()) {
     const { total, leftovers } = combine(b.key, b.quantities)
     const extras = [...leftovers.map(formatQuantity), ...Array.from(new Set(b.extras))]
-    const parts = [total ? formatQuantity(total) : null, ...extras].filter(Boolean) as string[]
+
+    const held = stock.find((p) => ingredientKey(p.item) === b.key || pantryItemMatchesIngredient(p.item, b.name))
+    let quantity = total
+    let inPantry = Boolean(held)
+    let fromPantry: Quantity | null = null
+    if (held && held.qty != null && held.unit) {
+      // We know how much is left: only buy the shortfall
+      const have = total ? convertQuantity({ qty: Number(held.qty), unit: held.unit }, total.unit, b.key) : null
+      if (total && have) {
+        const used = Math.min(have.qty, total.qty)
+        fromPantry = used > 0 ? { ...total, qty: used } : null
+        const short = total.qty - used
+        inPantry = short <= 1e-9 && extras.length === 0
+        quantity = short > 1e-9 ? { ...total, qty: short } : null
+      } else if (!total) {
+        inPantry = Number(held.qty) > 0
+      } else {
+        // Can't compare (e.g. pantry in grams, recipe counts with unknown weight): trust it's enough
+        inPantry = Number(held.qty) > 0
+      }
+    }
+
+    const parts = [quantity ? formatQuantity(quantity) : null, ...extras].filter(Boolean) as string[]
+    let display = parts.length ? `${quantity?.approx ? "≈ " : ""}${parts.join(" + ")}` : ""
+    if (fromPantry) display = `${display || "nothing"} (${formatQuantity(fromPantry)} from pantry)`
     needs.push({
       key: b.key,
       name: b.name,
       category: mostCommon(b.categories),
-      quantity: total,
+      quantity,
       extras,
       recipes: b.recipes,
-      inPantry: pantry.some((p) => pantryItemMatchesIngredient(p, b.name)),
-      display: parts.length ? `${total?.approx ? "≈ " : ""}${parts.join(" + ")}` : "",
+      inPantry,
+      fromPantry,
+      pantryItemId: held?.id ?? null,
+      display,
     })
   }
   return needs

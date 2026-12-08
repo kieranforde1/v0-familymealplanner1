@@ -90,3 +90,25 @@ describe("ingredient merging", () => {
     expect(ingredientKey("ground ginger")).not.toBe(ingredientKey("ginger"))
   })
 })
+
+describe("pantry quantities", () => {
+  it("buys only the shortfall", () => {
+    const needs = aggregateNeeds([recipe("A", [["olive oil", "100 ml"]])], [{ id: "p1", item: "olive oil", qty: 40, unit: "ml" }])
+    expect(needs[0].quantity?.qty).toBe(60)
+    expect(needs[0].fromPantry?.qty).toBe(40)
+    expect(needs[0].inPantry).toBe(false)
+    expect(needs[0].pantryItemId).toBe("p1")
+    expect(needs[0].display).toBe("60 ml (40 ml from pantry)")
+  })
+  it("covers it fully from the pantry", () => {
+    const needs = aggregateNeeds([recipe("A", [["soy sauce", "2 tbsp"]])], [{ item: "soy sauce", qty: 470, unit: "ml" }])
+    expect(needs[0].inPantry).toBe(true)
+    expect(needs[0].quantity).toBeNull()
+    expect(needs[0].fromPantry?.qty).toBe(30)
+  })
+  it("treats a pantry item without amount as enough", () => {
+    const needs = aggregateNeeds([recipe("A", [["salt", "1 tsp"]])], [{ item: "salt" }])
+    expect(needs[0].inPantry).toBe(true)
+    expect(needs[0].quantity?.qty).toBe(5)
+  })
+})

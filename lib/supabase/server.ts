@@ -1,8 +1,9 @@
 import { createServerClient as createSupabaseServerClient } from "@supabase/ssr"
 import { createClient } from "@supabase/supabase-js"
 import { cookies } from "next/headers"
+import type { Database, TableName } from "./database.types"
 
-let _supabaseAdmin: ReturnType<typeof createClient> | null = null
+let _supabaseAdmin: ReturnType<typeof createClient<Database>> | null = null
 
 export function getSupabaseAdmin() {
   if (!_supabaseAdmin) {
@@ -10,13 +11,13 @@ export function getSupabaseAdmin() {
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY
 
     if (!url || !key) {
-      console.error("[v0] Missing Supabase environment variables")
-      console.error("[v0] NEXT_PUBLIC_SUPABASE_URL:", url ? "Set" : "Missing")
-      console.error("[v0] SUPABASE_SERVICE_ROLE_KEY:", key ? "Set" : "Missing")
+      console.error(
+        `Missing Supabase environment variables (URL ${url ? "set" : "missing"}, service role key ${key ? "set" : "missing"})`,
+      )
       throw new Error("Missing Supabase environment variables")
     }
 
-    _supabaseAdmin = createClient(url, key, {
+    _supabaseAdmin = createClient<Database>(url, key, {
       auth: {
         autoRefreshToken: false,
         persistSession: false,
@@ -27,7 +28,7 @@ export function getSupabaseAdmin() {
 }
 
 export const supabaseAdmin = {
-  from: (table: string) => getSupabaseAdmin().from(table),
+  from: <T extends TableName>(table: T) => getSupabaseAdmin().from(table),
 }
 
 export function createServerClient(cookieStore: Awaited<ReturnType<typeof cookies>>) {

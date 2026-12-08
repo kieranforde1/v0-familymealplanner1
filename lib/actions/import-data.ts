@@ -63,7 +63,6 @@ interface ImportData {
 
 export async function importAppData(jsonData: string) {
   try {
-    console.log("[v0] Starting import process...")
     const data: ImportData = JSON.parse(jsonData)
 
     let recipesImported = 0
@@ -81,7 +80,6 @@ export async function importAppData(jsonData: string) {
           .single()
 
         if (existingRecipe) {
-          console.log(`[v0] Recipe "${recipe.name}" already exists, skipping`)
           continue
         }
 
@@ -147,7 +145,6 @@ export async function importAppData(jsonData: string) {
           .single()
 
         if (existingItem) {
-          console.log(`[v0] Pantry item "${item.item}" already exists, skipping`)
           continue
         }
 
@@ -260,12 +257,6 @@ export async function importAppData(jsonData: string) {
     }
 
     revalidatePath("/")
-
-    console.log("[v0] Import completed successfully:", {
-      recipes: recipesImported,
-      pantryItems: pantryImported,
-      shoppingLists: shoppingListsImported,
-    })
 
     return {
       success: true,
