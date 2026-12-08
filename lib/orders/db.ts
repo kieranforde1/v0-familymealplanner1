@@ -119,7 +119,7 @@ export async function applyEmail(email: IncomingEmail, force = false): Promise<A
       const newer = !order.lines_email_at || new Date(email.sentAt) >= new Date(order.lines_email_at)
       const update: Record<string, unknown> = { confirmation_ref: parsed.confirmationRef ?? order.confirmation_ref, updated_at: now }
       // The delivery-day email says what was really picked, so confirmations don't overwrite it
-      if (newer && order.source !== "delivery") {
+      if (newer && order.source !== "delivery" && order.source !== "receipt") {
         Object.assign(update, {
           delivery_date: parsed.deliveryDate,
           slot: parsed.slot,
@@ -135,7 +135,7 @@ export async function applyEmail(email: IncomingEmail, force = false): Promise<A
     } else if (kind === "cancelled") {
       const { error } = await supabaseAdmin.from("ocado_orders").update({ status: "cancelled", updated_at: now }).eq("id", order.id)
       if (error) throw error
-    } else if (kind === "delivery") {
+    } else if (kind === "delivery" && order.source !== "receipt") {
       await replaceLines(order.id, parsed.lines)
       const { error } = await supabaseAdmin
         .from("ocado_orders")
@@ -194,7 +194,7 @@ export async function applyEmail(email: IncomingEmail, force = false): Promise<A
 export async function applyPastOrder(o: PastOrder, today = ukDate(new Date().toISOString())): Promise<"added" | "updated" | "kept"> {
   const now = new Date().toISOString()
   const order = await findOrder({ orderNo: o.orderNo, deliveryDate: o.deliveryDate })
-  if (order?.source === "delivery" || (order && o.status === "cancelled" && order.status !== "cancelled")) {
+  if (order?.source === "delivery" || order?.source === "receipt" || (order && o.status === "cancelled" && order.status !== "cancelled")) {
     if (!order.order_no && o.orderNo) {
       const { error } = await supabaseAdmin.from("ocado_orders").update({ order_no: o.orderNo, updated_at: now }).eq("id", order.id)
       if (error) throw error
@@ -273,7 +273,7 @@ export async function syncStock(today = ukDate(new Date().toISOString())): Promi
   const since = addDays(today, -STOCK_WINDOW_DAYS)
   const { data: orders, error } = await supabaseAdmin
     .from("ocado_orders")
-    .select("id, delivery_date, ocado_order_lines ( product_name, quantity ), ocado_order_returns ( product_name, quantity )")
+    .select("id, delivery_date, ocado_order_lines ( product_name, quantity, use_by, storage ), ocado_order_returns ( product_name, quantity )")
     // Orders with no delivery email yet still count once their day has passed
     .in("status", ["delivered", "ordered"])
     .gte("delivery_date", since)
@@ -298,7 +298,12 @@ export async function syncStock(today = ukDate(new Date().toISOString())): Promi
   const removeIds: string[] = []
   for (const order of orders) {
     const qty = new Map<string, number>()
-    for (const l of order.ocado_order_lines) qty.set(l.product_name, (qty.get(l.product_name) ?? 0) + l.quantity)
+    // From a receipt: Ocado's own use-by day and where it's kept
+    const fromReceipt = new Map<string, { use_by: string | null; storage: string | null }>()
+    for (const l of order.ocado_order_lines) {
+      qty.set(l.product_name, (qty.get(l.product_name) ?? 0) + l.quantity)
+      if (l.use_by || l.storage) fromReceipt.set(l.product_name, { use_by: l.use_by, storage: l.storage })
+    }
     for (const r of order.ocado_order_returns) qty.set(r.product_name, (qty.get(r.product_name) ?? 0) - r.quantity)
     for (const [name, q] of qty) {
       const profile = profileByName.get(name)
@@ -309,14 +314,17 @@ export async function syncStock(today = ukDate(new Date().toISOString())): Promi
         if (prev) removeIds.push(prev.id)
         continue
       }
+      const receipt = fromReceipt.get(name)
+      const estimate = profile.life_days ? addDays(order.delivery_date, profile.life_days) : null
       rows.push({
         order_id: order.id,
         product_name: name,
         ingredient_key: profile.ingredient_key ? ingredientKey(profile.ingredient_key) || null : null,
         quantity: q,
         arrived_on: order.delivery_date,
-        use_by: profile.life_days ? addDays(order.delivery_date, profile.life_days) : null,
-        storage: profile.storage,
+        use_by: receipt?.use_by ?? estimate,
+        // Frozen per the receipt goes in the freezer; otherwise the profile knows better (e.g. the fruit bowl)
+        storage: receipt?.storage === "freezer" ? "freezer" : profile.storage,
         status: prev?.status ?? "in_stock",
       })
     }

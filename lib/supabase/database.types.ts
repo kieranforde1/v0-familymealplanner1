@@ -177,6 +177,8 @@ export type Database = {
           quantity: number
           price_pence: number
           substitute: boolean
+          use_by: string | null
+          storage: string | null
           created_at: string | null
         }
         Insert: {
@@ -186,6 +188,8 @@ export type Database = {
           quantity: number
           price_pence?: number
           substitute?: boolean
+          use_by?: string | null
+          storage?: string | null
           created_at?: string | null
         }
         Update: {
@@ -195,6 +199,8 @@ export type Database = {
           quantity?: number
           price_pence?: number
           substitute?: boolean
+          use_by?: string | null
+          storage?: string | null
           created_at?: string | null
         }
         Relationships: [
