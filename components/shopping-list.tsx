@@ -18,6 +18,11 @@ import type { Recipe } from "@/lib/types"
 import { useLocalStorage } from "@/lib/hooks/use-local-storage"
 import { EditRecipeDialog } from "@/components/edit-recipe-dialog"
 import { Edit } from "lucide-react"
+import dynamic from "next/dynamic"
+import { aggregateNeeds } from "@/lib/shopping/aggregate"
+
+// Loaded on demand, like the dialogs in recipe-library.tsx
+const OcadoBasket = dynamic(() => import("@/components/ocado-basket").then((m) => m.OcadoBasket), { ssr: false })
 
 export function ShoppingList() {
   const { shoppingLists, loading: shoppingListsLoading } = useShoppingLists()
@@ -40,6 +45,7 @@ export function ShoppingList() {
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null)
   const [isRecipeSidebarOpen, setIsRecipeSidebarOpen] = useState(false)
   const [editingRecipeFromSidebar, setEditingRecipeFromSidebar] = useState<Recipe | null>(null)
+  const [isOcadoOpen, setIsOcadoOpen] = useState(false)
 
   useEffect(() => {
     setCartItems(new Set(cartItemsArray))
@@ -61,41 +67,16 @@ export function ShoppingList() {
   console.log("[v0] Shopping list component - selectedShoppingList:", selectedShoppingList)
   console.log("[v0] Shopping list component - selectedRecipes:", selectedRecipes)
 
+  // One entry per ingredient, with amounts from different recipes added up
   const generateShoppingListItems = () => {
-    const itemsMap = new Map<
-      string,
-      { item: string; amount: string; category: string; recipes: string[]; inCart: boolean }
-    >()
-
-    selectedRecipes.forEach((recipeWithUseBy) => {
-      if (!recipeWithUseBy.recipe || !recipeWithUseBy.recipe.ingredients || !recipeWithUseBy.recipe.name) {
-        console.warn("[v0] Skipping invalid recipe in shopping list:", recipeWithUseBy)
-        return
-      }
-
-      recipeWithUseBy.recipe.ingredients.forEach((ingredient) => {
-        if (!ingredient || !ingredient.item) {
-          console.warn("[v0] Skipping invalid ingredient:", ingredient)
-          return
-        }
-
-        const key = ingredient.item.toLowerCase()
-        if (itemsMap.has(key)) {
-          const existing = itemsMap.get(key)!
-          existing.recipes.push(recipeWithUseBy.recipe.name)
-        } else {
-          itemsMap.set(key, {
-            item: ingredient.item,
-            amount: ingredient.amount || "1",
-            category: ingredient.category || "Other",
-            recipes: [recipeWithUseBy.recipe.name],
-            inCart: cartItems.has(ingredient.item),
-          })
-        }
-      })
-    })
-
-    return Array.from(itemsMap.values())
+    const validRecipes = selectedRecipes.map((r) => r.recipe).filter((r) => r && r.name && r.ingredients)
+    return aggregateNeeds(validRecipes).map((need) => ({
+      item: need.name,
+      amount: need.display || "1",
+      category: need.category || "Other",
+      recipes: need.recipes,
+      inCart: cartItems.has(need.name),
+    }))
   }
 
   const shoppingListItems = generateShoppingListItems()
@@ -274,10 +255,16 @@ export function ShoppingList() {
       <div className="flex items-center justify-between">
         <h2 className="text-2xl sm:text-3xl font-serif font-bold tracking-tight">Shopping List</h2>
         {getTotalItems() > 0 && (
-          <Button onClick={handleCopyShoppingList}>
-            <span className="mr-2">📋</span>
-            Copy List
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setIsOcadoOpen(true)}>
+              <span className="mr-2">🛍️</span>
+              Ocado basket
+            </Button>
+            <Button onClick={handleCopyShoppingList}>
+              <span className="mr-2">📋</span>
+              Copy List
+            </Button>
+          </div>
         )}
       </div>
 
@@ -550,6 +537,15 @@ export function ShoppingList() {
           )}
         </SheetContent>
       </Sheet>
+
+      {isOcadoOpen && (
+        <OcadoBasket
+          open={isOcadoOpen}
+          onOpenChange={setIsOcadoOpen}
+          shoppingListId={selectedShoppingList?.id ?? null}
+          shoppingListName={selectedShoppingList?.name}
+        />
+      )}
 
       {/* Edit recipe dialog for sidebar editing */}
       {editingRecipeFromSidebar && (
