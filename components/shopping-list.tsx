@@ -3,6 +3,7 @@
 import type React from "react"
 import { useShoppingLists } from "@/lib/hooks/use-shopping-lists"
 import { usePantry } from "@/lib/hooks/use-pantry"
+import { plannedPortions } from "@/lib/meals"
 import { useRecipes } from "@/lib/hooks/use-recipes"
 import { LoadingSpinner } from "@/components/loading-spinner"
 import { Button } from "@/components/ui/button"
@@ -66,7 +67,10 @@ export function ShoppingList() {
   const generateShoppingListItems = () => {
     const valid = selectedRecipes.filter((r) => r.recipe && r.recipe.name && r.recipe.ingredients)
     const portions: Record<string, number> = {}
-    for (const r of valid) if (r.portions) portions[r.recipe.name] = r.portions
+    for (const r of valid) {
+      const wanted = plannedPortions(r.recipe.servings, r.portions, r.times)
+      if (wanted) portions[r.recipe.name] = wanted
+    }
     return aggregateNeeds(
       valid.map((r) => r.recipe),
       [],

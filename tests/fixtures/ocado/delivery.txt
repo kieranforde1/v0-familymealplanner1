@@ -1,0 +1,21 @@
+| Hello Customer, |
+| We’ll be delivering your 9:00am - 10:00am order today. Your delivery summary is below. You’ll be sent the receipt for order 1673502808713 after it’s been delivered. |
+| Substituted items |
+| Sorry, but the following had to be substituted: |
+| • 1 x Flash Direct to Floor Cleaner Berry & Cherry Blossom 800ml with • 1 x Flash Direct to Floor Cleaner Lemon 800ml ------------------------------ |
+| Delivery summary |
+| Sub total: £25.41 Voucher Saving: -£0.54 Offers savings: -£2.40 Delivery charge: £0.00 Carrier bag charge (£0.10/ each): £1.00 Small order charge: £0.00 Total: £23.47 |
+
+| |
+| Product | Quantity | Price to pay (£) |
+|---|---|---|
+| Cheestrings Original | 1 | £ 2.45 |
+| Ocado British Chicken Breast Fillets | 2 | £ 9.80 |
+| Ocado Kiddo Sensitive Fragrance Free Baby Wipes | 3 | £ 1.71 |
+| Mighty Slice High Protein Caramelised Biscuit Cheesecake Slice | 1 | £ 0.00 |
+| Tilda Wholegrain Basmati Rice | 1 | £ 4.40 |
+| Item substitutes |
+| Flash Direct to Floor Cleaner Lemon | 1 | £ 2.75 |
+
+| |
+| Get in touch [Send us a query.](https://www.ocado.com/content/get-in-touch) |

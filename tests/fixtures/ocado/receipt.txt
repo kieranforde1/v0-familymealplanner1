@@ -1,0 +1,14 @@
+| Dear Customer, |
+| Today's Ocado order has been delivered, any adjustments made by your driver are listed below. |
+| Order no: *1926902981890* Slot: *Saturday 19 September 2026, 3:00pm* |
+| Product returns/unavailable items |
+| 1 x Carte D'Or Indulgent Chocolate Ice Cream Tub 900ml = *£3.90* |
+| 3 x M&S Taste Buds Cheesy Pizza = *£1.30* |
+| 2 x Ocado British Chicken Breast Fillets = *£4.90* |
+| Returned substitute items - no payment was taken for these items |
+| 1 x Bendicks Bittermints |
+| Adjustments |
+| Bag Recycle Bonus (10p per bag) = *£1.50* |
+| Total doorstep returns = *£17.60* |
+| Original order total = *£ 231.30 * |
+| New order total = £213.70 |

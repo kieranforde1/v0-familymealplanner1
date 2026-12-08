@@ -1,3 +1,4 @@
+import { cleanMealTypes } from "@/lib/meals"
 import { supabaseAdmin } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
@@ -5,6 +6,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   try {
     const body = await req.json()
     const { name, cooking_time, servings, calories_per_portion, image, ingredients, instructions } = body
+    const meal_types = cleanMealTypes(body.meal_types)
     const { id: recipeId } = await params
 
     // Snapshot current recipe before overwriting (for version history)
@@ -48,6 +50,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       updated_at: new Date().toISOString(),
     }
     if (servings !== undefined) updateFields.servings = servings
+    if (meal_types) updateFields.meal_types = meal_types
     if (calories_per_portion !== undefined) updateFields.calories_per_portion = calories_per_portion
 
     const { error: recipeError } = await supabaseAdmin

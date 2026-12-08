@@ -16,6 +16,15 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { toast } from "@/hooks/use-toast"
 import { ChevronDown, ExternalLink, Loader2, RefreshCw } from "lucide-react"
 import { optionAsChoice, planAsText, planTotal, type PlanItem, type PlanOption } from "@/lib/ocado/plan"
+
+interface Regular {
+  name: string
+  share: number
+  quantity: number
+  pence: number
+  ingredientKey: string | null
+  included: boolean
+}
 import { DEFAULT_SETTINGS, formatPence, type SelectionSettings, type ShelfLife } from "@/lib/ocado/select-product"
 
 interface BasketRun {
@@ -210,7 +219,31 @@ export function OcadoBasket({ open, onOpenChange, shoppingListId, shoppingListNa
   const items = run?.items ?? []
   const toBuy = items.filter((i) => !i.skip)
   const missing = toBuy.filter((i) => !i.choice)
-  const total = useMemo(() => planTotal(items), [items])
+
+  // Regulars from past orders; ones already covered by a recipe ingredient are left out
+  const [regulars, setRegulars] = useState<Regular[]>([])
+  useEffect(() => {
+    if (!open) return
+    fetch("/api/ocado/regulars")
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then((d) => setRegulars(d.data ?? []))
+      .catch(() => {})
+  }, [open])
+  const planKeys = useMemo(() => new Set(items.map((i) => i.ingredientKey)), [items])
+  const shownRegulars = regulars.filter((r) => !r.ingredientKey || !planKeys.has(r.ingredientKey))
+  const includedRegulars = shownRegulars.filter((r) => r.included)
+  const regularsPence = includedRegulars.reduce((s, r) => s + r.pence, 0)
+  const toggleRegular = async (name: string) => {
+    const next = regulars.map((r) => (r.name === name ? { ...r, included: !r.included } : r))
+    setRegulars(next)
+    await fetch("/api/ocado/regulars", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ skipped: next.filter((r) => !r.included).map((r) => r.name) }),
+    }).catch(() => {})
+  }
+
+  const total = useMemo(() => planTotal(items) + regularsPence, [items, regularsPence])
 
   const searchTask = useMemo(() => {
     const list = missing.map((i) => `- ${i.ingredientKey}: search for "${i.name}" (need ${i.amount || "some"})`).join("\n")
@@ -228,8 +261,12 @@ pack_size is what Ocado shows under the name (e.g. "4 x 400g", "6 per pack", "Ty
     () =>
       `On ocado.com, add these to my basket (I'm logged in). Add exactly the quantity shown; don't remove anything already in the basket. If one is out of stock, skip it and tell me which.
 
-${planAsText(items)}`,
-    [items],
+${planAsText(items)}${
+        includedRegulars.length
+          ? `\n\nAlso add these regulars:\n${includedRegulars.map((r) => `- ${r.quantity} × ${r.name}`).join("\n")}`
+          : ""
+      }`,
+    [items, includedRegulars],
   )
 
   return (
@@ -369,6 +406,33 @@ ${planAsText(items)}`,
             </Button>
           </CollapsibleContent>
         </Collapsible>
+
+        {shownRegulars.length > 0 && (
+          <Collapsible className="mb-4">
+            <CollapsibleTrigger className="flex items-center gap-1 text-sm font-medium">
+              <ChevronDown className="h-4 w-4" /> Regulars ({includedRegulars.length} of {shownRegulars.length},{" "}
+              {formatPence(regularsPence)})
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pt-2 text-sm">
+              <p className="text-xs text-muted-foreground mb-2">
+                Things in at least half of your last 8 Ocado orders. Ticked ones go in the basket list and the total.
+              </p>
+              <ul className="space-y-1">
+                {shownRegulars.map((r) => (
+                  <li key={r.name} className="flex items-center gap-2">
+                    <Checkbox checked={r.included} onCheckedChange={() => toggleRegular(r.name)} id={`reg-${r.name}`} />
+                    <label htmlFor={`reg-${r.name}`} className="flex-1 min-w-0 truncate">
+                      {r.quantity} × {r.name}
+                    </label>
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">
+                      {Math.round(r.share * 100)}% of orders · {formatPence(r.pence)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
+        )}
 
         {history.length > 0 && (
           <Collapsible className="mb-4">

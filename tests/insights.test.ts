@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest"
+import { buildInsights, weekStart, type InsightOrder, type InsightProfile } from "@/lib/orders/insights"
+
+const profile = (p: Partial<InsightProfile> & { product_name: string }): InsightProfile => ({
+  ingredient_key: null,
+  category: "cupboard",
+  pack_qty: null,
+  pack_unit: null,
+  brand: null,
+  own_label: false,
+  ...p,
+})
+
+function order(date: string, lines: [string, number, number][], returns: [string, number, number][] = []): InsightOrder {
+  return {
+    delivery_date: date,
+    total_pence: null,
+    final_total_pence: null,
+    lines: lines.map(([product_name, quantity, price_pence]) => ({ product_name, quantity, price_pence })),
+    returns: returns.map(([product_name, quantity, unit_price_pence]) => ({ product_name, quantity, unit_price_pence })),
+  }
+}
+
+describe("weekStart", () => {
+  it("gives the Monday", () => {
+    expect(weekStart("2026-09-19")).toBe("2026-09-14") // Saturday
+    expect(weekStart("2026-09-14")).toBe("2026-09-14")
+    expect(weekStart("2026-09-20")).toBe("2026-09-14") // Sunday
+  })
+})
+
+describe("buildInsights", () => {
+  const profiles = new Map(
+    [
+      profile({ product_name: "Heinz Beans", ingredient_key: "baked beans", pack_qty: 400, pack_unit: "g", brand: "Heinz" }),
+      profile({ product_name: "Ocado Beans", ingredient_key: "baked beans", pack_qty: 400, pack_unit: "g", own_label: true }),
+      profile({ product_name: "Wipes", category: "baby & kids" }),
+    ].map((p) => [p.product_name, p]),
+  )
+  const orders = [
+    order("2026-11-02", [["Heinz Beans", 4, 600], ["Wipes", 3, 300], ["Ocado Beans", 1, 50]]),
+    order("2026-11-09", [["Heinz Beans", 4, 600], ["Wipes", 3, 300]]),
+    order("2026-11-16", [["Heinz Beans", 4, 720], ["Wipes", 3, 300]], [["Wipes", 1, 100]]),
+    order("2026-11-23", [["Heinz Beans", 4, 720]]),
+  ]
+  const insights = buildInsights(orders, profiles, [{ product_name: "Wipes", quantity: 1 }], "2026-11-30")
+
+  it("adds up spend per week, less returns", () => {
+    const w = Object.fromEntries(insights.weeks.map((x) => [x.weekStart, x.pence]))
+    expect(w["2026-11-02"]).toBe(950)
+    expect(w["2026-11-16"]).toBe(920)
+    expect(insights.averageWeekPence).toBe(Math.round((950 + 900 + 920 + 720) / 4))
+  })
+
+  it("splits spend by category", () => {
+    expect(insights.categories[0].category).toBe("cupboard")
+    expect(insights.categories.find((c) => c.category === "baby & kids")?.pence).toBe(800)
+  })
+
+  it("spots a price rise", () => {
+    expect(insights.priceChanges[0]).toMatchObject({ name: "Heinz Beans", fromPence: 150, toPence: 180 })
+  })
+
+  it("suggests the own-label swap with a yearly saving", () => {
+    expect(insights.swaps[0]).toMatchObject({ from: "Heinz Beans", to: "Ocado Beans" })
+    expect(insights.swaps[0].savingPerYearPence).toBeGreaterThan(500)
+  })
+
+  it("finds regulars and counts returns and waste", () => {
+    expect(insights.regulars.map((r) => r.name)).toEqual(["Heinz Beans", "Wipes"])
+    expect(insights.returns).toMatchObject({ count: 1, pence: 100 })
+    expect(insights.waste).toEqual({ count: 1, pence: 100 })
+  })
+})

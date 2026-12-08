@@ -1,5 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
+import { MEAL_SLOTS } from "@/lib/meals"
+import { useStockForRecipe } from "@/lib/orders/stock"
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string; recipeId: string }> }) {
   try {
@@ -16,6 +18,17 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       }
       update.portions = p
     }
+    if ("meal_slot" in body) {
+      if (!MEAL_SLOTS.includes(body.meal_slot)) return NextResponse.json({ error: "Unknown meal slot" }, { status: 400 })
+      update.meal_slot = body.meal_slot
+    }
+    if ("times" in body) {
+      if (!(Number.isInteger(body.times) && body.times >= 1 && body.times <= 21)) {
+        return NextResponse.json({ error: "times must be a whole number from 1 to 21" }, { status: 400 })
+      }
+      update.times = body.times
+    }
+    if ("cooked" in body) update.cooked_at = body.cooked ? new Date().toISOString() : null
     if (Object.keys(update).length === 0) return NextResponse.json({ error: "Nothing to update" }, { status: 400 })
 
     const { error: updateError } = await supabaseAdmin
@@ -26,9 +39,24 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
     if (updateError) throw updateError
 
-    return NextResponse.json({ success: true })
+    // Cooked: take what the recipe used out of stock
+    let usedFromStock: string[] = []
+    if (body.cooked === true) {
+      const [{ data: recipe }, { data: link }] = await Promise.all([
+        supabaseAdmin.from("recipes").select("name, servings, ingredients ( item, amount, category )").eq("id", recipeId).single(),
+        supabaseAdmin
+          .from("shopping_list_recipes")
+          .select("portions")
+          .eq("shopping_list_id", listId)
+          .eq("recipe_id", recipeId)
+          .single(),
+      ])
+      if (recipe) usedFromStock = await useStockForRecipe(recipe, link?.portions ?? null).catch(() => [])
+    }
+
+    return NextResponse.json({ success: true, usedFromStock })
   } catch (error) {
-    console.error("[v0] Error updating recipe in list:", error)
+    console.error("Error updating recipe in list:", error)
     return NextResponse.json({ error: "Failed to update recipe in list" }, { status: 500 })
   }
 }

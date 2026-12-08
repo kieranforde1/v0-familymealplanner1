@@ -139,6 +139,255 @@ export type Database = {
         }
         Relationships: []
       }
+      ocado_emails: {
+        Row: {
+          message_id: string
+          kind: string
+          sent_at: string
+          delivery_date: string | null
+          status: string
+          error: string | null
+          created_at: string | null
+        }
+        Insert: {
+          message_id: string
+          kind: string
+          sent_at: string
+          delivery_date?: string | null
+          status: string
+          error?: string | null
+          created_at?: string | null
+        }
+        Update: {
+          message_id?: string
+          kind?: string
+          sent_at?: string
+          delivery_date?: string | null
+          status?: string
+          error?: string | null
+          created_at?: string | null
+        }
+        Relationships: []
+      }
+      ocado_order_lines: {
+        Row: {
+          id: string
+          order_id: string
+          product_name: string
+          quantity: number
+          price_pence: number
+          substitute: boolean
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          order_id: string
+          product_name: string
+          quantity: number
+          price_pence?: number
+          substitute?: boolean
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          order_id?: string
+          product_name?: string
+          quantity?: number
+          price_pence?: number
+          substitute?: boolean
+          created_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ocado_order_lines_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "ocado_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ocado_order_returns: {
+        Row: {
+          id: string
+          order_id: string
+          product_name: string
+          quantity: number
+          unit_price_pence: number
+        }
+        Insert: {
+          id?: string
+          order_id: string
+          product_name: string
+          quantity: number
+          unit_price_pence?: number
+        }
+        Update: {
+          id?: string
+          order_id?: string
+          product_name?: string
+          quantity?: number
+          unit_price_pence?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ocado_order_returns_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "ocado_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ocado_orders: {
+        Row: {
+          id: string
+          delivery_date: string
+          order_no: string | null
+          confirmation_ref: string | null
+          slot: string | null
+          source: string
+          status: string
+          subtotal_pence: number | null
+          savings_pence: number | null
+          total_pence: number | null
+          final_total_pence: number | null
+          lines_email_at: string | null
+          created_at: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          id?: string
+          delivery_date: string
+          order_no?: string | null
+          confirmation_ref?: string | null
+          slot?: string | null
+          source?: string
+          status?: string
+          subtotal_pence?: number | null
+          savings_pence?: number | null
+          total_pence?: number | null
+          final_total_pence?: number | null
+          lines_email_at?: string | null
+          created_at?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          id?: string
+          delivery_date?: string
+          order_no?: string | null
+          confirmation_ref?: string | null
+          slot?: string | null
+          source?: string
+          status?: string
+          subtotal_pence?: number | null
+          savings_pence?: number | null
+          total_pence?: number | null
+          final_total_pence?: number | null
+          lines_email_at?: string | null
+          created_at?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      product_profiles: {
+        Row: {
+          product_name: string
+          ingredient_key: string | null
+          category: string
+          storage: string
+          life_days: number | null
+          pack_qty: number | null
+          pack_unit: string | null
+          brand: string | null
+          own_label: boolean
+          source: string
+          updated_at: string | null
+        }
+        Insert: {
+          product_name: string
+          ingredient_key?: string | null
+          category: string
+          storage: string
+          life_days?: number | null
+          pack_qty?: number | null
+          pack_unit?: string | null
+          brand?: string | null
+          own_label?: boolean
+          source?: string
+          updated_at?: string | null
+        }
+        Update: {
+          product_name?: string
+          ingredient_key?: string | null
+          category?: string
+          storage?: string
+          life_days?: number | null
+          pack_qty?: number | null
+          pack_unit?: string | null
+          brand?: string | null
+          own_label?: boolean
+          source?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      stock_items: {
+        Row: {
+          id: string
+          order_id: string | null
+          product_name: string
+          ingredient_key: string | null
+          quantity: number
+          arrived_on: string
+          use_by: string | null
+          storage: string
+          frozen: boolean
+          status: string
+          edited: boolean
+          finished_at: string | null
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          order_id?: string | null
+          product_name: string
+          ingredient_key?: string | null
+          quantity?: number
+          arrived_on: string
+          use_by?: string | null
+          storage?: string
+          frozen?: boolean
+          status?: string
+          edited?: boolean
+          finished_at?: string | null
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          order_id?: string | null
+          product_name?: string
+          ingredient_key?: string | null
+          quantity?: number
+          arrived_on?: string
+          use_by?: string | null
+          storage?: string
+          frozen?: boolean
+          status?: string
+          edited?: boolean
+          finished_at?: string | null
+          created_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "ocado_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pantry_items: {
         Row: { created_at: string | null; id: string; item: string; qty: number | null; unit: string | null; user_id: string | null }
         Insert: { created_at?: string | null; id?: string; item: string; qty?: number | null; unit?: string | null; user_id?: string | null }
@@ -166,6 +415,7 @@ export type Database = {
           created_at: string | null
           id: string
           image: string | null
+          meal_types: string[]
           name: string
           rating: number | null
           servings: number
@@ -179,6 +429,7 @@ export type Database = {
           created_at?: string | null
           id?: string
           image?: string | null
+          meal_types?: string[]
           name: string
           rating?: number | null
           servings?: number
@@ -192,6 +443,7 @@ export type Database = {
           created_at?: string | null
           id?: string
           image?: string | null
+          meal_types?: string[]
           name?: string
           rating?: number | null
           servings?: number
@@ -203,24 +455,33 @@ export type Database = {
       }
       shopping_list_recipes: {
         Row: {
+          cooked_at: string | null
           created_at: string | null
           id: string
+          meal_slot: string
+          times: number
           portions: number | null
           recipe_id: string | null
           shopping_list_id: string | null
           use_by_date: string | null
         }
         Insert: {
+          cooked_at?: string | null
           created_at?: string | null
           id?: string
+          meal_slot?: string
+          times?: number
           portions?: number | null
           recipe_id?: string | null
           shopping_list_id?: string | null
           use_by_date?: string | null
         }
         Update: {
+          cooked_at?: string | null
           created_at?: string | null
           id?: string
+          meal_slot?: string
+          times?: number
           portions?: number | null
           recipe_id?: string | null
           shopping_list_id?: string | null

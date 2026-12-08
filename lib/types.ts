@@ -3,6 +3,8 @@ export interface Recipe {
   name: string
   cooking_time: number
   servings: number
+  // breakfast, lunch, dinner, dessert, snack
+  meal_types?: string[]
   image: string
   created_at: string
   updated_at: string

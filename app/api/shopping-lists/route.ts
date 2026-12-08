@@ -11,7 +11,10 @@ export async function GET() {
         shopping_list_recipes (
           recipe_id,
           use_by_date,
-          portions
+          portions,
+          meal_slot,
+          times,
+          cooked_at
         )
       `,
       )

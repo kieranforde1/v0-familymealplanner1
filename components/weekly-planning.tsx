@@ -18,6 +18,21 @@ import { ChefHat } from "@/components/ui/icons"
 import { cn } from "@/lib/utils"
 import type { Recipe } from "@/lib/types"
 import { toast } from "@/hooks/use-toast"
+import { MEAL_SLOTS, MEAL_SLOT_LABEL, type MealSlot } from "@/lib/meals"
+import { ingredientKey } from "@/lib/shopping/aggregate"
+import type { StockItem } from "@/lib/orders/stock"
+
+const SLOT_ORDER: Record<string, number> = Object.fromEntries(MEAL_SLOTS.map((s, i) => [s, i]))
+
+function daysUntil(date: string): number {
+  const now = new Date()
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - today) / 86400000)
+}
+
+function shortDay(date: string): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short" })
+}
 
 interface RecipeLibrarySidebarProps {
   searchQuery: string
@@ -237,6 +252,7 @@ export function WeeklyPlanning() {
     removeRecipeFromList,
     updateRecipeUseByDate,
     updateRecipePortions,
+    updatePlannedRecipe,
     deleteShoppingList,
     clearAllShoppingLists,
   } = useShoppingLists()
@@ -259,6 +275,15 @@ export function WeeklyPlanning() {
   const [openDatePickerId, setOpenDatePickerId] = useState<string | null>(null)
 
   const [isMobile, setIsMobile] = useState(false)
+  const [stock, setStock] = useState<StockItem[]>([])
+
+  // Food in the house from Ocado orders, for use-by hints
+  useEffect(() => {
+    fetch("/api/ocado/stock")
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then((d) => setStock(d.data ?? []))
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768)
@@ -453,9 +478,33 @@ export function WeeklyPlanning() {
 
   const selectedRecipes = selectedGroup?.recipes.filter((r) => r.recipe && r.recipe.id) || []
 
-  // Recipes that use up leftovers recorded in the pantry (items with a known amount)
+  // Earliest use-by of stock each recipe would use (frozen food left out)
+  const stockUseBy = useMemo(() => {
+    const byKey = new Map<string, StockItem>()
+    for (const s of stock) {
+      if (!s.ingredient_key || !s.use_by || s.frozen) continue
+      const prev = byKey.get(s.ingredient_key)
+      if (!prev || s.use_by < prev.use_by!) byKey.set(s.ingredient_key, s)
+    }
+    return (recipe: Recipe) => {
+      const found = recipe.ingredients
+        .map((i) => byKey.get(ingredientKey(i.item)))
+        .filter((s): s is StockItem => !!s)
+        .sort((a, b) => a.use_by!.localeCompare(b.use_by!))
+      return found
+    }
+  }, [stock])
+
+  // Recipes that use up leftovers in the pantry (items with a known amount) or stock that needs using soon
   const useItUp = useMemo(() => {
-    const leftovers = pantryItems.filter((p) => p.qty != null && p.qty > 0).map((p) => p.item)
+    const leftovers = Array.from(
+      new Set([
+        ...pantryItems.filter((p) => p.qty != null && p.qty > 0).map((p) => p.item),
+        ...stock
+          .filter((s) => s.ingredient_key && s.use_by && !s.frozen && daysUntil(s.use_by) <= 3)
+          .map((s) => s.ingredient_key!),
+      ]),
+    )
     if (leftovers.length === 0) return []
     return recipes
       .filter((r) => !selectedRecipeIds.includes(r.id))
@@ -468,7 +517,37 @@ export function WeeklyPlanning() {
       .filter((r) => r.uses.length > 0)
       .sort((a, b) => b.uses.length - a.uses.length || (b.recipe.rating ?? 0) - (a.recipe.rating ?? 0))
       .slice(0, 3)
-  }, [recipes, pantryItems, selectedRecipeIds.join(",")])
+  }, [recipes, pantryItems, stock, selectedRecipeIds.join(",")])
+
+  // Meals in slot order; within a slot, uncooked first and the one using the most urgent food first
+  const orderedRecipes = useMemo(
+    () =>
+      [...selectedRecipes].sort((a, b) => {
+        const slot = (SLOT_ORDER[a.mealSlot] ?? 2) - (SLOT_ORDER[b.mealSlot] ?? 2)
+        if (slot) return slot
+        if (!!a.cookedAt !== !!b.cookedAt) return a.cookedAt ? 1 : -1
+        const ua = stockUseBy(a.recipe)[0]?.use_by ?? "9999"
+        const ub = stockUseBy(b.recipe)[0]?.use_by ?? "9999"
+        return ua.localeCompare(ub)
+      }),
+    [selectedRecipes, stockUseBy],
+  )
+
+  const handlePlannedChange = async (recipe: Recipe, change: { mealSlot?: MealSlot; times?: number; cooked?: boolean }) => {
+    if (!selectedGroup) return
+    try {
+      const used = await updatePlannedRecipe(selectedGroup.id, recipe.id, change)
+      if (change.cooked) {
+        toast({
+          title: `Cooked ${recipe.name}`,
+          description: used.length ? `Taken out of stock: ${used.join(", ")}` : undefined,
+        })
+        setStock((prev) => prev.filter((s) => !used.includes(s.product_name) || s.quantity > 1))
+      }
+    } catch {
+      toast({ title: "Couldn't save that", variant: "destructive" })
+    }
+  }
 
   const totalCookingTime = selectedRecipes.reduce((total, recipeWithUseBy) => {
     if (!recipeWithUseBy.recipe || typeof recipeWithUseBy.recipe.cooking_time !== "number") {
@@ -711,13 +790,22 @@ export function WeeklyPlanning() {
                       </div>
                     ) : (
                       <div className="flex flex-col gap-4">
-                        {selectedRecipes.map((recipeWithUseBy) => {
+                        {orderedRecipes.map((recipeWithUseBy, index) => {
                           if (!recipeWithUseBy.recipe || !recipeWithUseBy.recipe.id) {
                             return null
                           }
+                          const urgent = stockUseBy(recipeWithUseBy.recipe).filter((s) => daysUntil(s.use_by!) <= 4)
+                          const newSlot = index === 0 || orderedRecipes[index - 1].mealSlot !== recipeWithUseBy.mealSlot
+                          const usedSlots = new Set(orderedRecipes.map((r) => r.mealSlot))
 
                           return (
-                            <div key={recipeWithUseBy.recipe.id} className="border rounded-lg p-4 space-y-3">
+                            <div key={recipeWithUseBy.recipe.id} className="space-y-2">
+                            {newSlot && usedSlots.size > 1 && (
+                              <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground pt-2">
+                                {MEAL_SLOT_LABEL[recipeWithUseBy.mealSlot] ?? recipeWithUseBy.mealSlot}
+                              </h5>
+                            )}
+                            <div className={cn("border rounded-lg p-4 space-y-3", recipeWithUseBy.cookedAt && "opacity-60")}>
                               <div className="flex items-start gap-3">
                                 <span className="text-2xl">{recipeWithUseBy.recipe.image || "🍽️"}</span>
                                 <div className="flex-1 min-w-0">
@@ -760,6 +848,47 @@ export function WeeklyPlanning() {
                                         </div>
                                       )
                                     })()}
+                                    <select
+                                      value={recipeWithUseBy.mealSlot}
+                                      onChange={(e) =>
+                                        handlePlannedChange(recipeWithUseBy.recipe, { mealSlot: e.target.value as MealSlot })
+                                      }
+                                      className="h-6 rounded-md border bg-background px-1 text-xs"
+                                      aria-label="Meal"
+                                    >
+                                      {MEAL_SLOTS.map((slot) => (
+                                        <option key={slot} value={slot}>
+                                          {MEAL_SLOT_LABEL[slot]}
+                                        </option>
+                                      ))}
+                                    </select>
+                                    <div className="flex items-center rounded-md border h-6 text-xs" title="Times this week (e.g. the same lunch Monday to Friday)">
+                                      <button
+                                        type="button"
+                                        className="px-1.5 h-full hover:bg-muted rounded-l-md"
+                                        onClick={() =>
+                                          recipeWithUseBy.times > 1 &&
+                                          handlePlannedChange(recipeWithUseBy.recipe, { times: recipeWithUseBy.times - 1 })
+                                        }
+                                        aria-label="Fewer times"
+                                      >
+                                        −
+                                      </button>
+                                      <span className={`px-1 ${recipeWithUseBy.times > 1 ? "font-semibold" : ""}`}>
+                                        ×{recipeWithUseBy.times}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        className="px-1.5 h-full hover:bg-muted rounded-r-md"
+                                        onClick={() =>
+                                          recipeWithUseBy.times < 21 &&
+                                          handlePlannedChange(recipeWithUseBy.recipe, { times: recipeWithUseBy.times + 1 })
+                                        }
+                                        aria-label="More times"
+                                      >
+                                        +
+                                      </button>
+                                    </div>
                                     {/* Mobile: Use native date input directly for better iOS/Chrome support */}
                                     {isMobile ? (
                                       <div className="relative">
@@ -817,6 +946,15 @@ export function WeeklyPlanning() {
                                   </div>
                                 </div>
                               </div>
+                              {urgent.length > 0 && !recipeWithUseBy.cookedAt && (
+                                <p className="text-xs text-amber-700 dark:text-amber-500">
+                                  Uses{" "}
+                                  {urgent
+                                    .slice(0, 3)
+                                    .map((s) => `${s.ingredient_key} (use by ${shortDay(s.use_by!)})`)
+                                    .join(", ")}
+                                </p>
+                              )}
                               <div className="flex gap-2">
                                 <Button
                                   variant="outline"
@@ -827,7 +965,19 @@ export function WeeklyPlanning() {
                                   <ChefHat className="h-3 w-3 mr-1" />
                                   Cook
                                 </Button>
+                                <Button
+                                  variant={recipeWithUseBy.cookedAt ? "secondary" : "outline"}
+                                  size="sm"
+                                  className="text-xs"
+                                  title={recipeWithUseBy.cookedAt ? "Mark as not cooked" : "Cooked: takes what it used out of stock"}
+                                  onClick={() =>
+                                    handlePlannedChange(recipeWithUseBy.recipe, { cooked: !recipeWithUseBy.cookedAt })
+                                  }
+                                >
+                                  {recipeWithUseBy.cookedAt ? "✓ Cooked" : "Cooked"}
+                                </Button>
                               </div>
+                            </div>
                             </div>
                           )
                         })}
