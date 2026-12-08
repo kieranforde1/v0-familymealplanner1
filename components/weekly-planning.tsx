@@ -592,7 +592,7 @@ export function WeeklyPlanning() {
       const used = await updatePlannedRecipe(selectedGroup.id, recipe.id, change)
       if (change.cooked) {
         toast({
-          title: `Cooked ${recipe.name}`,
+          title: `${selectedRecipes.find((r) => r.recipe.id === recipe.id)?.fromFreezer ? "Ate" : "Cooked"} ${recipe.name}`,
           description: used.length ? `Taken out of stock: ${used.join(", ")}` : undefined,
         })
         // Reload what's left, including freezer portions
