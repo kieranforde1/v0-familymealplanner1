@@ -1,7 +1,8 @@
 import { supabaseAdmin } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 import { MEAL_SLOTS } from "@/lib/meals"
-import { useStockForRecipe } from "@/lib/orders/stock"
+import { takeFromFreezer, useStockForRecipe } from "@/lib/orders/stock"
+import { plannedPortions } from "@/lib/meals"
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string; recipeId: string }> }) {
   try {
@@ -28,6 +29,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       }
       update.times = body.times
     }
+    if ("from_freezer" in body) update.from_freezer = body.from_freezer === true
     // Only take ingredients out of stock the first time it's marked cooked
     let newlyCooked = false
     if ("cooked" in body) {
@@ -51,18 +53,27 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (updateError) throw updateError
 
     // Cooked: take what the recipe used out of stock
+    // From the freezer: take the portions eaten out of the freezer instead
     let usedFromStock: string[] = []
     if (newlyCooked) {
       const [{ data: recipe }, { data: link }] = await Promise.all([
         supabaseAdmin.from("recipes").select("name, servings, ingredients ( item, amount, category )").eq("id", recipeId).single(),
         supabaseAdmin
           .from("shopping_list_recipes")
-          .select("portions")
+          .select("portions, times, from_freezer")
           .eq("shopping_list_id", listId)
           .eq("recipe_id", recipeId)
           .single(),
       ])
-      if (recipe) usedFromStock = await useStockForRecipe(recipe, link?.portions ?? null).catch(() => [])
+      if (recipe && link?.from_freezer) {
+        const portions = plannedPortions(recipe.servings, link.portions, link.times) ?? recipe.servings ?? 1
+        const taken = await takeFromFreezer(recipeId, portions).catch(() => 0)
+        if (taken > 0) usedFromStock = [`${recipe.name} (${taken} portion${taken === 1 ? "" : "s"} from the freezer)`]
+      } else if (recipe) {
+        usedFromStock = await useStockForRecipe(recipe, plannedPortions(recipe.servings, link?.portions, link?.times) ?? null).catch(
+          () => [],
+        )
+      }
     }
 
     return NextResponse.json({ success: true, usedFromStock })

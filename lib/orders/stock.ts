@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/server"
 import { aggregateNeeds, ingredientKey, type PantryStock } from "@/lib/shopping/aggregate"
 import { convertQuantity } from "@/lib/utils/quantity"
 import { ukDate } from "./parse-email"
+import { addDays, HOME_FROZEN_DAYS } from "./freezer"
 
 export interface StockItem {
   id: string
@@ -14,6 +15,10 @@ export interface StockItem {
   use_by: string | null
   storage: string
   frozen: boolean
+  // When it went in the freezer, if it was frozen at home
+  frozen_on: string | null
+  // A cooked meal frozen in portions (quantity = portions left)
+  recipe_id: string | null
   status: string
   category: string | null
   pack_qty: number | null
@@ -23,7 +28,7 @@ export interface StockItem {
 export async function loadStock(): Promise<StockItem[]> {
   const { data, error } = await supabaseAdmin
     .from("stock_items")
-    .select("id, product_name, ingredient_key, quantity, arrived_on, use_by, storage, frozen, status")
+    .select("id, product_name, ingredient_key, quantity, arrived_on, use_by, storage, frozen, frozen_on, recipe_id, status")
     .eq("status", "in_stock")
     .order("use_by", { ascending: true, nullsFirst: false })
   if (error) throw error
@@ -120,4 +125,55 @@ export async function useStockForRecipe(
     }
   }
   return changed
+}
+
+/** Puts something in the freezer by hand: a home-cooked meal (in portions) or food from elsewhere (in packs) */
+export async function addToFreezer(
+  input: { name: string; quantity: number; recipeId?: string | null },
+  today = ukDate(new Date().toISOString()),
+): Promise<StockItem> {
+  const { data, error } = await supabaseAdmin
+    .from("stock_items")
+    .insert({
+      product_name: input.name,
+      recipe_id: input.recipeId ?? null,
+      ingredient_key: input.recipeId ? null : ingredientKey(input.name) || null,
+      quantity: input.quantity,
+      arrived_on: today,
+      frozen_on: today,
+      use_by: addDays(today, HOME_FROZEN_DAYS),
+      storage: "freezer",
+      frozen: true,
+      edited: true,
+    })
+    .select("id, product_name, ingredient_key, quantity, arrived_on, use_by, storage, frozen, frozen_on, recipe_id, status")
+    .single()
+  if (error) throw error
+  return { ...data, quantity: Number(data.quantity), category: null, pack_qty: null, pack_unit: null }
+}
+
+/** Eating a meal from the freezer: takes portions off its frozen batches, oldest first. Returns portions taken. */
+export async function takeFromFreezer(recipeId: string, portions: number): Promise<number> {
+  const { data, error } = await supabaseAdmin
+    .from("stock_items")
+    .select("id, quantity")
+    .eq("recipe_id", recipeId)
+    .eq("status", "in_stock")
+    .order("frozen_on", { ascending: true })
+  if (error) throw error
+  let remaining = portions
+  const now = new Date().toISOString()
+  for (const batch of data ?? []) {
+    if (remaining <= 0) break
+    const have = Number(batch.quantity)
+    const used = Math.min(have, remaining)
+    remaining -= used
+    const left = have - used
+    const { error: uError } = await supabaseAdmin
+      .from("stock_items")
+      .update(left <= 0 ? { quantity: 0, status: "used", finished_at: now } : { quantity: left })
+      .eq("id", batch.id)
+    if (uError) throw uError
+  }
+  return portions - remaining
 }

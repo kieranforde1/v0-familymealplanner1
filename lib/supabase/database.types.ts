@@ -343,6 +343,8 @@ export type Database = {
           use_by: string | null
           storage: string
           frozen: boolean
+          frozen_on: string | null
+          recipe_id: string | null
           status: string
           edited: boolean
           finished_at: string | null
@@ -358,6 +360,8 @@ export type Database = {
           use_by?: string | null
           storage?: string
           frozen?: boolean
+          frozen_on?: string | null
+          recipe_id?: string | null
           status?: string
           edited?: boolean
           finished_at?: string | null
@@ -373,6 +377,8 @@ export type Database = {
           use_by?: string | null
           storage?: string
           frozen?: boolean
+          frozen_on?: string | null
+          recipe_id?: string | null
           status?: string
           edited?: boolean
           finished_at?: string | null
@@ -457,6 +463,7 @@ export type Database = {
         Row: {
           cooked_at: string | null
           created_at: string | null
+          from_freezer: boolean
           id: string
           meal_slot: string
           times: number
@@ -468,6 +475,7 @@ export type Database = {
         Insert: {
           cooked_at?: string | null
           created_at?: string | null
+          from_freezer?: boolean
           id?: string
           meal_slot?: string
           times?: number
@@ -479,6 +487,7 @@ export type Database = {
         Update: {
           cooked_at?: string | null
           created_at?: string | null
+          from_freezer?: boolean
           id?: string
           meal_slot?: string
           times?: number

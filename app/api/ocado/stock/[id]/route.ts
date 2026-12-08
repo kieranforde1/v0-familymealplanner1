@@ -24,6 +24,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     d.setDate(d.getDate() + FROZEN_DAYS)
     update.use_by = d.toISOString().slice(0, 10)
   }
+  if (parsed.data.frozen === true) update.frozen_on = new Date().toISOString().slice(0, 10)
+  if (parsed.data.frozen === false) update.frozen_on = null
   const { data, error } = await supabaseAdmin.from("stock_items").update(update).eq("id", id).select().single()
   if (error) {
     console.error("Failed to update stock item:", error)

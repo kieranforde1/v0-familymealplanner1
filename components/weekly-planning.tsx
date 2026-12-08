@@ -21,6 +21,7 @@ import { toast } from "@/hooks/use-toast"
 import { MEAL_SLOTS, MEAL_SLOT_LABEL, type MealSlot } from "@/lib/meals"
 import { ingredientKey } from "@/lib/shopping/aggregate"
 import type { StockItem } from "@/lib/orders/stock"
+import { defrostFor, freezerSuggestions, inFreezer } from "@/lib/orders/freezer"
 
 const SLOT_ORDER: Record<string, number> = Object.fromEntries(MEAL_SLOTS.map((s, i) => [s, i]))
 
@@ -28,6 +29,15 @@ function daysUntil(date: string): number {
   const now = new Date()
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
   return Math.round((Date.parse(`${date}T00:00:00Z`) - today) / 86400000)
+}
+
+// "Mon night" for the evening before a planned date; "the night before" without one
+function nightBefore(planned?: string): string {
+  if (!planned) return "the night before"
+  const d = new Date(planned)
+  if (Number.isNaN(d.getTime())) return "the night before"
+  d.setDate(d.getDate() - 1)
+  return `${d.toLocaleDateString("en-GB", { weekday: "short" })} night`
 }
 
 function shortDay(date: string): string {
@@ -305,7 +315,7 @@ export function WeeklyPlanning() {
     }
   }, [selectedGroupId, activeShoppingLists])
 
-  const handleAddRecipe = async (recipe: Recipe) => {
+  const handleAddRecipe = async (recipe: Recipe, fromFreezer = false) => {
     try {
       if (!selectedGroup) {
         const newList = await createShoppingList("Group A")
@@ -316,9 +326,9 @@ export function WeeklyPlanning() {
         }
 
         setSelectedGroupId(newList.id)
-        await addRecipeToList(newList.id, recipe.id)
+        await addRecipeToList(newList.id, recipe.id, undefined, fromFreezer)
       } else {
-        await addRecipeToList(selectedGroup.id, recipe.id)
+        await addRecipeToList(selectedGroup.id, recipe.id, undefined, fromFreezer)
       }
 
       // Increment the times_planned counter for tracking popularity
@@ -482,7 +492,7 @@ export function WeeklyPlanning() {
   const stockUseBy = useMemo(() => {
     const byKey = new Map<string, StockItem>()
     for (const s of stock) {
-      if (!s.ingredient_key || !s.use_by || s.frozen) continue
+      if (!s.ingredient_key || !s.use_by || inFreezer(s)) continue
       const key = ingredientKey(s.ingredient_key)
       const prev = byKey.get(key)
       if (!prev || s.use_by < prev.use_by!) byKey.set(key, s)
@@ -502,7 +512,7 @@ export function WeeklyPlanning() {
       new Set([
         ...pantryItems.filter((p) => p.qty != null && p.qty > 0).map((p) => p.item),
         ...stock
-          .filter((s) => s.ingredient_key && s.use_by && !s.frozen && daysUntil(s.use_by) <= 3)
+          .filter((s) => s.ingredient_key && s.use_by && !inFreezer(s) && daysUntil(s.use_by) <= 3)
           .map((s) => s.ingredient_key!),
       ]),
     )
@@ -519,6 +529,48 @@ export function WeeklyPlanning() {
       .sort((a, b) => b.uses.length - a.uses.length || (b.recipe.rating ?? 0) - (a.recipe.rating ?? 0))
       .slice(0, 3)
   }, [recipes, pantryItems, stock, selectedRecipeIds.join(",")])
+
+  // Recipes that use frozen ingredients, longest in the freezer first
+  const fromFreezer = useMemo(
+    () => freezerSuggestions(stock, recipes, new Set(selectedRecipeIds)),
+    [stock, recipes, selectedRecipeIds.join(",")],
+  )
+
+  // Home-cooked meals in the freezer, by recipe, with portions left
+  const freezerMeals = useMemo(() => {
+    const byRecipe = new Map<string, { recipe: Recipe; portions: number; since: string }>()
+    for (const s of stock) {
+      if (!s.recipe_id || s.quantity <= 0) continue
+      const recipe = recipes.find((r) => r.id === s.recipe_id)
+      if (!recipe) continue
+      const prev = byRecipe.get(recipe.id)
+      const since = s.frozen_on ?? s.arrived_on
+      byRecipe.set(recipe.id, {
+        recipe,
+        portions: (prev?.portions ?? 0) + s.quantity,
+        since: prev && prev.since < since ? prev.since : since,
+      })
+    }
+    return Array.from(byRecipe.values()).sort((a, b) => a.since.localeCompare(b.since))
+  }, [stock, recipes])
+
+  const [freezing, setFreezing] = useState<{ recipeId: string; portions: number } | null>(null)
+
+  const freezeLeftovers = async (recipe: Recipe, portions: number) => {
+    const res = await fetch("/api/ocado/stock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recipe_id: recipe.id, quantity: portions }),
+    })
+    if (!res.ok) {
+      toast({ title: "Couldn't add to the freezer", variant: "destructive" })
+      return
+    }
+    const { data } = await res.json()
+    setStock((prev) => [...prev, data])
+    setFreezing(null)
+    toast({ title: `${portions} portion${portions === 1 ? "" : "s"} of ${recipe.name} in the freezer` })
+  }
 
   // Meals in slot order; within a slot, uncooked first and the one using the most urgent food first
   const orderedRecipes = useMemo(
@@ -543,7 +595,11 @@ export function WeeklyPlanning() {
           title: `Cooked ${recipe.name}`,
           description: used.length ? `Taken out of stock: ${used.join(", ")}` : undefined,
         })
-        setStock((prev) => prev.filter((s) => !used.includes(s.product_name) || s.quantity > 1))
+        // Reload what's left, including freezer portions
+        fetch("/api/ocado/stock")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => d && setStock(d.data ?? []))
+          .catch(() => {})
       }
     } catch {
       toast({ title: "Couldn't save that", variant: "destructive" })
@@ -781,6 +837,49 @@ export function WeeklyPlanning() {
                         </div>
                       </div>
                     )}
+                    {(freezerMeals.length > 0 || fromFreezer.length > 0) && (
+                      <div className="mb-4 rounded-lg border border-dashed border-sky-300 p-3">
+                        <p className="text-xs font-medium text-muted-foreground mb-2">❄️ From the freezer</p>
+                        <div className="flex flex-col gap-1.5">
+                          {freezerMeals.map(({ recipe, portions, since }) => {
+                            const planned = selectedRecipeIds.includes(recipe.id)
+                            return (
+                              <div key={`meal-${recipe.id}`} className="flex items-center justify-between gap-2 text-sm">
+                                <span className="min-w-0 truncate">
+                                  {recipe.image} {recipe.name}
+                                  <span className="text-xs text-muted-foreground">
+                                    {" "}
+                                    · {Number(portions.toFixed(1))} portion{portions === 1 ? "" : "s"} frozen{" "}
+                                    {new Date(`${since}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                                  </span>
+                                </span>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-xs"
+                                  disabled={planned}
+                                  title="Plan it from the freezer: nothing to buy"
+                                  onClick={() => handleAddRecipe(recipe, true)}
+                                >
+                                  {planned ? "Planned" : "+ Plan"}
+                                </Button>
+                              </div>
+                            )
+                          })}
+                          {fromFreezer.map(({ recipe, uses }) => (
+                            <div key={recipe.id} className="flex items-center justify-between gap-2 text-sm">
+                              <span className="min-w-0 truncate">
+                                {recipe.image} {recipe.name}
+                                <span className="text-xs text-muted-foreground"> · uses frozen {uses.join(", ")}</span>
+                              </span>
+                              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => handleAddRecipe(recipe)}>
+                                + Add
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     {selectedRecipes.length === 0 ? (
                       <div className="text-center py-6">
                         <p className="text-muted-foreground mb-4">No recipes in {group.name} yet.</p>
@@ -795,7 +894,12 @@ export function WeeklyPlanning() {
                           if (!recipeWithUseBy.recipe || !recipeWithUseBy.recipe.id) {
                             return null
                           }
-                          const urgent = stockUseBy(recipeWithUseBy.recipe).filter((s) => daysUntil(s.use_by!) <= 4)
+                          const urgent = recipeWithUseBy.fromFreezer
+                            ? []
+                            : stockUseBy(recipeWithUseBy.recipe).filter((s) => daysUntil(s.use_by!) <= 4)
+                          const defrost = recipeWithUseBy.fromFreezer
+                            ? []
+                            : defrostFor(recipeWithUseBy.recipe.ingredients, stock).map((s) => s.ingredient_key!)
                           const newSlot = index === 0 || orderedRecipes[index - 1].mealSlot !== recipeWithUseBy.mealSlot
                           const usedSlots = new Set(orderedRecipes.map((r) => r.mealSlot))
 
@@ -822,9 +926,15 @@ export function WeeklyPlanning() {
                                     </Button>
                                   </div>
                                   <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                    <Badge variant="outline" className="text-xs">
-                                      {recipeWithUseBy.recipe.cooking_time}m
-                                    </Badge>
+                                    {recipeWithUseBy.fromFreezer ? (
+                                      <Badge variant="outline" className="text-xs border-sky-300" title="Eaten from the freezer: nothing to buy">
+                                        ❄️ from freezer
+                                      </Badge>
+                                    ) : (
+                                      <Badge variant="outline" className="text-xs">
+                                        {recipeWithUseBy.recipe.cooking_time}m
+                                      </Badge>
+                                    )}
                                     {(() => {
                                       const portions = recipeWithUseBy.portions ?? recipeWithUseBy.recipe.servings ?? 4
                                       return (
@@ -956,6 +1066,52 @@ export function WeeklyPlanning() {
                                     .join(", ")}
                                 </p>
                               )}
+                              {!recipeWithUseBy.cookedAt && (recipeWithUseBy.fromFreezer || defrost.length > 0) && (
+                                <p className="text-xs text-sky-700 dark:text-sky-400">
+                                  ❄️ Take {recipeWithUseBy.fromFreezer ? "it" : defrost.join(", ")} out of the freezer{" "}
+                                  {nightBefore(recipeWithUseBy.useByDate)} to defrost
+                                </p>
+                              )}
+                              {recipeWithUseBy.cookedAt && !recipeWithUseBy.fromFreezer && (
+                                freezing?.recipeId === recipeWithUseBy.recipe.id ? (
+                                  <div className="flex items-center gap-2 text-xs">
+                                    <span>Portions into the freezer:</span>
+                                    <div className="flex items-center rounded-md border h-7">
+                                      <button
+                                        type="button"
+                                        className="px-2 h-full hover:bg-muted rounded-l-md"
+                                        aria-label="Fewer portions"
+                                        onClick={() => setFreezing({ ...freezing, portions: Math.max(1, freezing.portions - 1) })}
+                                      >
+                                        −
+                                      </button>
+                                      <span className="px-1 font-semibold">{freezing.portions}</span>
+                                      <button
+                                        type="button"
+                                        className="px-2 h-full hover:bg-muted rounded-r-md"
+                                        aria-label="More portions"
+                                        onClick={() => setFreezing({ ...freezing, portions: Math.min(50, freezing.portions + 1) })}
+                                      >
+                                        +
+                                      </button>
+                                    </div>
+                                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => freezeLeftovers(recipeWithUseBy.recipe, freezing.portions)}>
+                                      Freeze
+                                    </Button>
+                                    <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setFreezing(null)}>
+                                      Cancel
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="text-xs text-sky-700 dark:text-sky-400 underline-offset-2 hover:underline"
+                                    onClick={() => setFreezing({ recipeId: recipeWithUseBy.recipe.id, portions: 2 })}
+                                  >
+                                    ❄️ Froze some leftovers?
+                                  </button>
+                                )
+                              )}
                               <div className="flex gap-2">
                                 <Button
                                   variant="outline"
@@ -970,12 +1126,24 @@ export function WeeklyPlanning() {
                                   variant={recipeWithUseBy.cookedAt ? "secondary" : "outline"}
                                   size="sm"
                                   className="text-xs"
-                                  title={recipeWithUseBy.cookedAt ? "Mark as not cooked" : "Cooked: takes what it used out of stock"}
+                                  title={
+                                    recipeWithUseBy.cookedAt
+                                      ? "Mark as not eaten"
+                                      : recipeWithUseBy.fromFreezer
+                                        ? "Eaten: takes the portions out of the freezer"
+                                        : "Cooked: takes what it used out of stock"
+                                  }
                                   onClick={() =>
                                     handlePlannedChange(recipeWithUseBy.recipe, { cooked: !recipeWithUseBy.cookedAt })
                                   }
                                 >
-                                  {recipeWithUseBy.cookedAt ? "✓ Cooked" : "Cooked"}
+                                  {recipeWithUseBy.fromFreezer
+                                    ? recipeWithUseBy.cookedAt
+                                      ? "✓ Eaten"
+                                      : "Eaten"
+                                    : recipeWithUseBy.cookedAt
+                                      ? "✓ Cooked"
+                                      : "Cooked"}
                                 </Button>
                               </div>
                             </div>

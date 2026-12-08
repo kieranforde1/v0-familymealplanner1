@@ -9,9 +9,12 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { toast } from "@/hooks/use-toast"
-import { ChevronDown, Loader2, RefreshCw, Snowflake, Trash2, Check } from "lucide-react"
+import { ChevronDown, Loader2, RefreshCw, Snowflake, Trash2, Check, Copy, Plus } from "lucide-react"
+import { Textarea } from "@/components/ui/textarea"
 import { formatPence } from "@/lib/ocado/select-product"
 import type { StockItem } from "@/lib/orders/stock"
+import { freezerAttention, freezerEatBy, inFreezer } from "@/lib/orders/freezer"
+import { PAST_ORDERS_PROMPT } from "@/lib/orders/past-orders"
 
 interface OrderSummary {
   id: string
@@ -33,6 +36,8 @@ const STORAGE_LABEL: Record<string, string> = {
   cupboard: "🥫 Cupboard",
 }
 
+const fmtDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
+
 function todayISO(): string {
   const d = new Date()
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
@@ -44,18 +49,25 @@ export function daysLeft(useBy: string | null, today = todayISO()): number | nul
 }
 
 function useByLabel(item: StockItem): { text: string; tone: "red" | "amber" | "muted" } | null {
+  if (inFreezer(item)) {
+    const since = fmtDate(item.frozen_on ?? item.arrived_on)
+    const eatBy = new Date(`${freezerEatBy(item)}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit" })
+    const attention = freezerAttention(item, todayISO())
+    if (attention) {
+      const months = attention.monthsIn
+      return { text: `in the freezer ${months > 0 ? `${months} month${months === 1 ? "" : "s"}` : `since ${since}`}, eat by ${eatBy}`, tone: "amber" }
+    }
+    return { text: `frozen ${since} · eat by ${eatBy}`, tone: "muted" }
+  }
   const days = daysLeft(item.use_by)
   if (days === null) return null
   const day = new Date(`${item.use_by}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
-  if (item.frozen) return { text: `frozen, eat by ${day}`, tone: "muted" }
   if (days < 0) return { text: `past use-by (${day})`, tone: "red" }
   if (days === 0) return { text: "use today", tone: "red" }
   if (days === 1) return { text: "use by tomorrow", tone: "amber" }
   if (days <= 3) return { text: `use by ${day}`, tone: "amber" }
   return { text: `use by ${day}`, tone: "muted" }
 }
-
-const fmtDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
 
 export function StockView() {
   const [stock, setStock] = useState<StockItem[]>([])
@@ -64,6 +76,10 @@ export function StockView() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
+  const [freezerName, setFreezerName] = useState("")
+  const [freezerQty, setFreezerQty] = useState(1)
+  const [pasted, setPasted] = useState("")
+  const [importing, setImporting] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -119,8 +135,62 @@ export function StockView() {
     if (change.status === "binned") toast({ title: `Binned ${item.product_name}`, description: "Counted towards waste." })
   }
 
+  const addToFreezer = async () => {
+    const name = freezerName.trim()
+    if (!name) return
+    const res = await fetch("/api/ocado/stock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, quantity: freezerQty }),
+    })
+    if (!res.ok) {
+      toast({ title: "Couldn't add that", variant: "destructive" })
+      return
+    }
+    const { data } = await res.json()
+    setStock((prev) => [...prev, data])
+    setFreezerName("")
+    setFreezerQty(1)
+  }
+
+  const copyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(PAST_ORDERS_PROMPT)
+      toast({ title: "Copied", description: "Paste it into Claude in Chrome on an Ocado tab where you're logged in." })
+    } catch {
+      toast({ title: "Couldn't copy", description: "Select the text and copy it by hand.", variant: "destructive" })
+    }
+  }
+
+  const importOrders = async () => {
+    setImporting(true)
+    try {
+      const res = await fetch("/api/ocado/orders/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: pasted }),
+      })
+      const d = await res.json()
+      if (!res.ok) throw new Error(d.error ?? "Couldn't import")
+      const problems = [...(d.skipped ?? []), ...(d.failed ?? [])]
+      toast({
+        title: `${d.added} added, ${d.updated} updated${d.kept ? `, ${d.kept} already had email details` : ""}`,
+        description: problems.length ? `Skipped: ${problems.slice(0, 3).join("; ")}${problems.length > 3 ? "…" : ""}` : undefined,
+      })
+      setPasted("")
+      await refresh()
+    } catch (e: any) {
+      toast({ title: "Couldn't import", description: e?.message, variant: "destructive" })
+    } finally {
+      setImporting(false)
+    }
+  }
+
   const useSoon = useMemo(
-    () => stock.filter((s) => !s.frozen && s.use_by && (daysLeft(s.use_by) ?? 99) <= 2),
+    () =>
+      stock.filter((s) =>
+        inFreezer(s) ? !!freezerAttention(s, todayISO()) : !!s.use_by && (daysLeft(s.use_by) ?? 99) <= 2,
+      ),
     [stock],
   )
   const byStorage = useMemo(() => {
@@ -128,9 +198,11 @@ export function StockView() {
     const soon = new Set(useSoon.map((s) => s.id))
     for (const s of stock) {
       if (soon.has(s.id)) continue
-      const key = s.frozen ? "freezer" : s.storage
+      const key = inFreezer(s) ? "freezer" : s.storage
       groups.set(key, [...(groups.get(key) ?? []), s])
     }
+    // The freezer always shows, so things can be added to it
+    if (!groups.has("freezer")) groups.set("freezer", [])
     return STORAGE_ORDER.filter((k) => groups.has(k)).map((k) => [k, groups.get(k)!] as const)
   }, [stock, useSoon])
 
@@ -152,8 +224,13 @@ export function StockView() {
         <div className="min-w-0">
           <p className="text-sm leading-snug">
             {item.product_name}
-            {item.quantity !== 1 && (
-              <span className="text-muted-foreground"> × {Number(item.quantity.toFixed(2))}</span>
+            {item.recipe_id ? (
+              <span className="text-muted-foreground">
+                {" "}
+                · {Number(item.quantity.toFixed(1))} portion{item.quantity === 1 ? "" : "s"}
+              </span>
+            ) : (
+              item.quantity !== 1 && <span className="text-muted-foreground"> × {Number(item.quantity.toFixed(2))}</span>
             )}
           </p>
           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
@@ -182,12 +259,22 @@ export function StockView() {
           </div>
         </div>
         <div className="flex gap-1 shrink-0">
-          {!item.frozen && item.storage === "fridge" && (daysLeft(item.use_by) ?? 0) >= 0 && (
+          {!inFreezer(item) && item.storage === "fridge" && (daysLeft(item.use_by) ?? 0) >= 0 && (
             <Button size="icon" variant="ghost" className="h-8 w-8" title="Froze it" onClick={() => update(item, { frozen: true })}>
               <Snowflake className="h-4 w-4" />
             </Button>
           )}
-          <Button size="icon" variant="ghost" className="h-8 w-8" title="Used it up" onClick={() => update(item, { status: "used" })}>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8"
+            title={item.recipe_id && item.quantity > 1 ? "Ate a portion" : "Used it up"}
+            onClick={() =>
+              item.recipe_id && item.quantity > 1
+                ? update(item, { quantity: Math.round((item.quantity - 1) * 100) / 100 })
+                : update(item, { status: "used" })
+            }
+          >
             <Check className="h-4 w-4" />
           </Button>
           <Button size="icon" variant="ghost" className="h-8 w-8" title="Binned it" onClick={() => update(item, { status: "binned" })}>
@@ -219,7 +306,7 @@ export function StockView() {
         <Card>
           <CardContent className="py-6 text-sm text-muted-foreground">
             No Ocado orders yet. Set up the Gmail script in <code>integrations/gmail-ocado/README.md</code> to read your order
-            emails, then press Refresh.
+            emails, then press Refresh, or import past orders from your Ocado account below.
           </CardContent>
         </Card>
       )}
@@ -241,9 +328,78 @@ export function StockView() {
               <Badge variant="secondary">{items.length}</Badge>
             </CardTitle>
           </CardHeader>
-          <CardContent>{items.map(row)}</CardContent>
+          <CardContent>
+            {items.map(row)}
+            {storage === "freezer" && (
+              <form
+                className="flex items-center gap-2 pt-3"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  addToFreezer()
+                }}
+              >
+                <Input
+                  value={freezerName}
+                  onChange={(e) => setFreezerName(e.target.value)}
+                  placeholder="Add something, e.g. chicken thighs"
+                  className="h-8 text-sm"
+                  aria-label="What's going in the freezer"
+                />
+                <Input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={freezerQty}
+                  onChange={(e) => setFreezerQty(Math.max(1, Number(e.target.value) || 1))}
+                  className="h-8 w-16 text-sm"
+                  aria-label="How many packs"
+                  title="How many packs"
+                />
+                <Button type="submit" size="sm" variant="outline" className="h-8" disabled={!freezerName.trim()}>
+                  <Plus className="h-4 w-4" />
+                  <span className="ml-1 hidden sm:inline">Add</span>
+                </Button>
+              </form>
+            )}
+            {storage === "freezer" && (
+              <p className="text-xs text-muted-foreground pt-2">
+                Leftover meals: press <em>Froze some leftovers?</em> on a cooked meal in the weekly plan.
+              </p>
+            )}
+          </CardContent>
         </Card>
       ))}
+
+      <Collapsible>
+        <CollapsibleTrigger className="flex items-center gap-2 text-sm font-medium">
+          <ChevronDown className="h-4 w-4" /> Import past orders from your Ocado account
+        </CollapsibleTrigger>
+        <CollapsibleContent className="mt-3 flex flex-col gap-3 text-sm">
+          <ol className="list-decimal pl-5 space-y-1 text-muted-foreground">
+            <li>Open Ocado in Chrome and log in.</li>
+            <li>
+              Copy these instructions and give them to Claude in Chrome on that tab:{" "}
+              <Button size="sm" variant="outline" className="h-7 text-xs ml-1" onClick={copyPrompt}>
+                <Copy className="h-3 w-3 mr-1" /> Copy instructions
+              </Button>
+            </li>
+            <li>Paste each batch of JSON it gives you here and press Import. Orders already read from emails keep their email details.</li>
+          </ol>
+          <Textarea
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value)}
+            placeholder='{"orders":[{"delivery_date":"2026-09-24", ...}]}'
+            className="min-h-32 font-mono text-xs"
+            aria-label="Orders JSON"
+          />
+          <div>
+            <Button size="sm" variant="outline" onClick={importOrders} disabled={importing || pasted.trim().length < 2}>
+              {importing && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+              Import
+            </Button>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
 
       {orders.length > 0 && (
         <Collapsible>

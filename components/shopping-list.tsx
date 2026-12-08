@@ -65,7 +65,8 @@ export function ShoppingList() {
 
   // One entry per ingredient, with amounts from different recipes added up
   const generateShoppingListItems = () => {
-    const valid = selectedRecipes.filter((r) => r.recipe && r.recipe.name && r.recipe.ingredients)
+    // Meals eaten from the freezer need nothing bought
+    const valid = selectedRecipes.filter((r) => r.recipe && r.recipe.name && r.recipe.ingredients && !r.fromFreezer)
     const portions: Record<string, number> = {}
     for (const r of valid) {
       const wanted = plannedPortions(r.recipe.servings, r.portions, r.times)
