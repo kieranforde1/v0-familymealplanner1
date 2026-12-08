@@ -2,7 +2,7 @@
 // Pure: no database access, so it can be tested and reused by the extension.
 
 import type { Need } from "../shopping/aggregate"
-import type { BaseUnit } from "../utils/quantity"
+import type { BaseUnit, Quantity } from "../utils/quantity"
 import {
   DEFAULT_SETTINGS,
   displayUnitPrice,
@@ -42,6 +42,8 @@ export interface PlanOption {
   packs: number
   costPence: number
   unitPrice: string
+  // Left over after the recipes, in the need's unit (0 when unknown)
+  leftover: number
   eligible: boolean
   excludedBecause?: string
 }
@@ -53,6 +55,11 @@ export interface PlanItem {
   amount: string
   recipes: string[]
   inPantry: boolean
+  // Amount the recipes take from the pantry, and that pantry item
+  fromPantry: Quantity | null
+  pantryItemId: string | null
+  // Unit that `leftover` amounts are in
+  unit: BaseUnit
   // Left out of the basket: in the pantry, or switched off by the user
   skip: boolean
   choice: {
@@ -63,6 +70,7 @@ export interface PlanItem {
     packs: number
     costPence: number
     unitPrice: string
+    leftover: number
   } | null
   // Set when the user picked a product by hand
   manual?: boolean
@@ -84,10 +92,23 @@ export function toCandidate(p: LinkedProduct): Candidate {
   }
 }
 
-export function planItem(need: Need, products: LinkedProduct[], settings: SelectionSettings = DEFAULT_SETTINGS): PlanItem {
+export function planItem(
+  need: Need,
+  products: LinkedProduct[],
+  settings: SelectionSettings = DEFAULT_SETTINGS,
+  weekly?: Quantity,
+): PlanItem {
   const usable = products.filter((p) => p.status !== "blocked")
+  // Weekly use only counts when it's in the same unit as this week's amount
+  const weeklyUse = weekly && need.quantity && weekly.unit === need.quantity.unit ? weekly.qty : undefined
   const selection = selectProduct(
-    { ingredientKey: need.key, category: need.category, quantity: need.quantity, candidates: usable.map(toCandidate) },
+    {
+      ingredientKey: need.key,
+      category: need.category,
+      quantity: need.quantity,
+      candidates: usable.map(toCandidate),
+      weeklyUse,
+    },
     settings,
   )
   const unit: BaseUnit = need.quantity?.unit ?? usable[0]?.pack_unit ?? "g"
@@ -105,6 +126,7 @@ export function planItem(need: Need, products: LinkedProduct[], settings: Select
       packs: o.packs,
       costPence: o.costPence,
       unitPrice: Number.isFinite(o.unitPricePence) ? displayUnitPrice(o.unitPricePence, unit) : "–",
+      leftover: o.leftover,
       eligible: o.eligible,
       excludedBecause: o.excludedBecause,
     }
@@ -122,6 +144,7 @@ export function planItem(need: Need, products: LinkedProduct[], settings: Select
         packs: 0,
         costPence: 0,
         unitPrice: "–",
+        leftover: 0,
         eligible: false,
         excludedBecause: "Blocked",
       })
@@ -136,6 +159,9 @@ export function planItem(need: Need, products: LinkedProduct[], settings: Select
     amount: need.display,
     recipes: need.recipes,
     inPantry: need.inPantry,
+    fromPantry: need.fromPantry ?? null,
+    pantryItemId: need.pantryItemId ?? null,
+    unit,
     skip: need.inPantry,
     choice:
       chosen && selection.choice
@@ -147,6 +173,7 @@ export function planItem(need: Need, products: LinkedProduct[], settings: Select
             packs: selection.choice.packs,
             costPence: selection.choice.costPence,
             unitPrice: displayUnitPrice(selection.choice.unitPricePence, unit),
+            leftover: selection.choice.leftover,
           }
         : null,
     reason: selection.reason,
@@ -158,9 +185,10 @@ export function buildPlan(
   needs: Need[],
   productsByKey: Map<string, LinkedProduct[]>,
   settings: SelectionSettings = DEFAULT_SETTINGS,
+  weeklyUsage: Map<string, Quantity> = new Map(),
 ): PlanItem[] {
   return needs
-    .map((n) => planItem(n, productsByKey.get(n.key) ?? [], settings))
+    .map((n) => planItem(n, productsByKey.get(n.key) ?? [], settings, weeklyUsage.get(n.key)))
     .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
 }
 
@@ -199,5 +227,42 @@ export function carryOverChoices(fresh: PlanItem[], previous: PlanItem[]): PlanI
 }
 
 export function optionAsChoice(o: PlanOption): NonNullable<PlanItem["choice"]> {
-  return { productId: o.productId, name: o.name, sku: o.sku, url: o.url, packs: o.packs, costPence: o.costPence, unitPrice: o.unitPrice }
+  return {
+    productId: o.productId,
+    name: o.name,
+    sku: o.sku,
+    url: o.url,
+    packs: o.packs,
+    costPence: o.costPence,
+    unitPrice: o.unitPrice,
+    leftover: o.leftover,
+  }
+}
+
+export interface PantryChange {
+  ingredientKey: string
+  name: string
+  pantryItemId: string | null
+  // Positive: add this much (leftovers). Negative: the recipes use this much up.
+  delta: number
+  unit: BaseUnit
+}
+
+/**
+ * What buying this basket and cooking the week does to the pantry: leftovers
+ * of things that keep are added, and amounts the recipes take from the pantry
+ * are used up. Fresh and chilled leftovers aren't tracked; they won't last
+ * until the next shop.
+ */
+export function pantryChanges(items: PlanItem[], keeps: (category: string) => boolean): PantryChange[] {
+  const changes: PantryChange[] = []
+  for (const i of items) {
+    if (i.fromPantry && i.pantryItemId) {
+      changes.push({ ingredientKey: i.ingredientKey, name: i.name, pantryItemId: i.pantryItemId, delta: -i.fromPantry.qty, unit: i.fromPantry.unit })
+    }
+    if (!i.skip && i.choice && i.choice.leftover > 0 && keeps(i.category)) {
+      changes.push({ ingredientKey: i.ingredientKey, name: i.name, pantryItemId: i.pantryItemId, delta: i.choice.leftover, unit: i.unit })
+    }
+  }
+  return changes
 }

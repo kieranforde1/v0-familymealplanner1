@@ -2,9 +2,11 @@
 
 import { supabaseAdmin } from "@/lib/supabase/server"
 import { aggregateNeeds, type Need } from "@/lib/shopping/aggregate"
+import { addQuantities, type Quantity } from "@/lib/utils/quantity"
 import { z } from "zod"
 import { parsePackSize } from "./pack-size"
 import type { LinkedProduct, PlanItem } from "./plan"
+import type { Json } from "@/lib/supabase/database.types"
 import { DEFAULT_SETTINGS, type SelectionSettings } from "./select-product"
 
 const SETTINGS_KEY = "ocado_selection"
@@ -27,7 +29,7 @@ export async function loadNeeds(listId?: string | null): Promise<{ list: { id: s
 
   const [{ data: recipes, error: recipesError }, { data: pantry, error: pantryError }] = await Promise.all([
     supabaseAdmin.from("recipes").select("id, name, servings, ingredients ( item, amount, category )").in("id", recipeIds),
-    supabaseAdmin.from("pantry_items").select("item"),
+    supabaseAdmin.from("pantry_items").select("id, item, qty, unit"),
   ])
   if (recipesError) throw recipesError
   if (pantryError) throw pantryError
@@ -37,7 +39,7 @@ export async function loadNeeds(listId?: string | null): Promise<{ list: { id: s
     const wanted = links.find((l) => l.recipe_id === r.id)?.portions
     if (wanted) portions[r.name] = wanted
   }
-  const needs = aggregateNeeds((recipes as any[]) ?? [], ((pantry as any[]) ?? []).map((p) => p.item), portions)
+  const needs = aggregateNeeds((recipes as any[]) ?? [], (pantry as any[]) ?? [], portions)
   return { list: { id: list.id, name: list.name }, needs }
 }
 
@@ -63,6 +65,7 @@ const ruleSchema = z.object({
   headroomPence: z.number().min(0).max(10000),
   headroomPercent: z.number().min(0).max(10),
   overbuyFactor: z.number().min(1).max(100).nullable(),
+  futureWeeks: z.number().min(0).max(52).optional(),
 })
 
 export const settingsSchema = z.object({
@@ -80,7 +83,7 @@ export async function loadSettings(): Promise<SelectionSettings> {
 export async function saveSettings(settings: SelectionSettings): Promise<void> {
   const { error } = await supabaseAdmin
     .from("app_settings")
-    .upsert({ key: SETTINGS_KEY, value: settings, updated_at: new Date().toISOString() })
+    .upsert({ key: SETTINGS_KEY, value: settings as unknown as NonNullable<Json>, updated_at: new Date().toISOString() })
   if (error) throw error
 }
 
@@ -156,7 +159,7 @@ export async function addProductsForIngredient(ingredientKey: string, products: 
     }
     const { error: linkError } = await supabaseAdmin
       .from("ingredient_product_links")
-      .upsert({ ingredient_key: ingredientKey, product_id: id }, { onConflict: "ingredient_key,product_id", ignoreDuplicates: true })
+      .upsert({ ingredient_key: ingredientKey, product_id: id! }, { onConflict: "ingredient_key,product_id", ignoreDuplicates: true })
     if (linkError) throw linkError
     linked++
   }
@@ -168,7 +171,55 @@ export interface BasketRun {
   shopping_list_id: string | null
   items: PlanItem[]
   total_pence: number
-  status: "draft" | "approved" | "pushed"
+  status: "draft" | "approved" | "pushed" | "bought"
   created_at: string
   updated_at: string
+}
+
+/**
+ * How much of each ingredient a typical week uses, from shopping lists made in
+ * the last 12 weeks (leaving out the list being planned). Keyed by ingredient key.
+ */
+export async function loadWeeklyUsage(excludeListId?: string | null): Promise<Map<string, Quantity>> {
+  const since = new Date(Date.now() - 84 * 24 * 60 * 60 * 1000).toISOString()
+  let query = supabaseAdmin
+    .from("shopping_lists")
+    .select("id, created_at, shopping_list_recipes ( recipe_id, portions )")
+    .gte("created_at", since)
+  if (excludeListId) query = query.neq("id", excludeListId)
+  const { data: lists, error } = await query
+  if (error) throw error
+  const usage = new Map<string, Quantity>()
+  const rows = (lists as any[]) ?? []
+  if (rows.length === 0) return usage
+
+  const recipeIds = Array.from(new Set(rows.flatMap((l) => (l.shopping_list_recipes ?? []).map((r: any) => r.recipe_id))))
+  if (recipeIds.length === 0) return usage
+  const { data: recipes, error: recipesError } = await supabaseAdmin
+    .from("recipes")
+    .select("id, name, servings, ingredients ( item, amount, category )")
+    .in("id", recipeIds)
+  if (recipesError) throw recipesError
+  const byId = new Map(((recipes as any[]) ?? []).map((r) => [r.id, r]))
+
+  for (const list of rows) {
+    const links: { recipe_id: string; portions: number | null }[] = list.shopping_list_recipes ?? []
+    const listRecipes = links.map((l) => byId.get(l.recipe_id)).filter(Boolean)
+    const portions: Record<string, number> = {}
+    for (const l of links) {
+      const r = byId.get(l.recipe_id)
+      if (r && l.portions) portions[r.name] = l.portions
+    }
+    for (const need of aggregateNeeds(listRecipes, [], portions)) {
+      if (!need.quantity) continue
+      const sum = usage.has(need.key) ? addQuantities(usage.get(need.key)!, need.quantity) : need.quantity
+      if (sum) usage.set(need.key, sum)
+    }
+  }
+
+  // Spread over the weeks the history covers (at least 2, at most 12)
+  const oldest = Math.min(...rows.map((l) => new Date(l.created_at).getTime()))
+  const weeks = Math.min(12, Math.max(2, (Date.now() - oldest) / (7 * 24 * 60 * 60 * 1000)))
+  for (const [key, q] of usage) usage.set(key, { ...q, qty: q.qty / weeks })
+  return usage
 }

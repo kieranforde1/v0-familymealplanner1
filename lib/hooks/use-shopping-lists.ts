@@ -48,7 +48,7 @@ async function fetchShoppingLists(recipes: Recipe[]): Promise<ShoppingList[]> {
           portions: slr.portions ?? undefined,
         }
       })
-      .filter((r): r is RecipeWithUseBy => r !== null),
+      .filter((r: RecipeWithUseBy | null): r is RecipeWithUseBy => r !== null),
   }))
 }
 
@@ -150,7 +150,6 @@ export function useShoppingLists() {
         if (!response.ok) {
           const { error } = await response.json()
           if (error === "Recipe already in list") {
-            console.log("[v0] Recipe already in list")
             return
           }
           throw new Error("Failed to add recipe to list")

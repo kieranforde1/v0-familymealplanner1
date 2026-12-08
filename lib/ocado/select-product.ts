@@ -28,6 +28,9 @@ export interface CategoryRule {
   headroomPercent: number
   // Don't buy more than this many times the amount needed. null = no cap.
   overbuyFactor: number | null
+  // For things you use regularly: allow spending what the next N weeks' use
+  // would cost anyway, so a bigger, better-value pack can win. 0 = off.
+  futureWeeks?: number
 }
 
 export interface SelectionSettings {
@@ -38,9 +41,9 @@ export interface SelectionSettings {
 
 export const DEFAULT_SETTINGS: SelectionSettings = {
   rules: {
-    "long-life": { headroomPence: 150, headroomPercent: 0.75, overbuyFactor: null },
-    chilled: { headroomPence: 75, headroomPercent: 0.4, overbuyFactor: 2.5 },
-    fresh: { headroomPence: 50, headroomPercent: 0.25, overbuyFactor: 2 },
+    "long-life": { headroomPence: 150, headroomPercent: 0.75, overbuyFactor: null, futureWeeks: 8 },
+    chilled: { headroomPence: 75, headroomPercent: 0.4, overbuyFactor: 2.5, futureWeeks: 0 },
+    fresh: { headroomPence: 50, headroomPercent: 0.25, overbuyFactor: 2, futureWeeks: 0 },
   },
   maxPacks: 6,
 }
@@ -97,6 +100,8 @@ export interface SelectionInput {
   // null when the recipes gave no usable amount ("to taste"): one pack is enough
   quantity: Quantity | null
   candidates: Candidate[]
+  // How much of this you use in a typical week, from past plans, in the same unit as `quantity`
+  weeklyUse?: number
 }
 
 export function costFor(c: Candidate, packs: number): number {
@@ -194,10 +199,17 @@ export function selectProduct(input: SelectionInput, settings: SelectionSettings
     }
   }
 
-  const headroom = Math.max(rule.headroomPence, rule.headroomPercent * baseline)
+  // Expected use over the coming weeks, valued at the per-unit price of the
+  // cheapest option: money that would be spent anyway, buying it again later
+  const future = input.quantity && input.weeklyUse ? input.weeklyUse * (rule.futureWeeks ?? 0) : 0
+  const baselineOption = pool.reduce((a, b) => (b.costPence < a.costPence ? b : a))
+  const usualHeadroom = Math.max(rule.headroomPence, rule.headroomPercent * baseline)
+  const headroom = Math.max(usualHeadroom, future * baselineOption.unitPricePence)
+  const usageRaisedLimit = headroom > usualHeadroom + 1e-9
   const limit = baseline + headroom
   const smallestBought = Math.min(...pool.map((o) => o.bought))
-  const cap = rule.overbuyFactor !== null && needQty > 0 ? Math.max(rule.overbuyFactor * needQty, smallestBought) : Infinity
+  const cap =
+    rule.overbuyFactor !== null && needQty > 0 ? Math.max(rule.overbuyFactor * needQty + future, smallestBought) : Infinity
 
   for (const o of pool) {
     if (o.costPence > limit + 1e-9) {
@@ -230,5 +242,14 @@ export function selectProduct(input: SelectionInput, settings: SelectionSettings
     reason = `Best value per ${unitLabel(needUnit)} within ${formatPence(headroom)} of the cheapest option (${formatPence(baseline)}). ${bestValue.candidate.name} is cheaper per ${unitLabel(needUnit)} but ${bestValue.excludedBecause ? bestValue.excludedBecause.charAt(0).toLowerCase() + bestValue.excludedBecause.slice(1) : "was ruled out"}.`
   }
 
+  if (usageRaisedLimit && choice.costPence > baseline + usualHeadroom + 1e-9) {
+    reason += ` You use about ${formatAmount(input.weeklyUse!, needUnit)} a week, so a bigger pack is worth it.`
+  }
+
   return { choice, baselinePence: baseline, options, reason }
+}
+
+function formatAmount(qty: number, unit: BaseUnit): string {
+  if (unit === "each") return `${Math.round(qty * 10) / 10}`
+  return `${Math.round(qty)} ${unit}`
 }

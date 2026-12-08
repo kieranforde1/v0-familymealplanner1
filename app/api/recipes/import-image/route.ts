@@ -1,3 +1,4 @@
+import type Anthropic from "@anthropic-ai/sdk"
 import { getAnthropicClient } from "@/lib/anthropic/client"
 import { NextResponse } from "next/server"
 

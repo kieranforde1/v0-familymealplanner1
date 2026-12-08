@@ -76,9 +76,6 @@ export async function downloadAppData() {
 
 export function importAppData(jsonData: string): boolean {
   try {
-    console.log("[v0] Import functionality is deprecated with Supabase storage")
-    console.log("[v0] Data now syncs automatically across devices")
-
     // Parse to validate format
     const data = JSON.parse(jsonData)
 

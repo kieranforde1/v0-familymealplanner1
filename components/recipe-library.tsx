@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import dynamic from "next/dynamic"
 import { useRecipes } from "@/lib/hooks/use-recipes"
 import { usePantry } from "@/lib/hooks/use-pantry"
@@ -40,6 +40,16 @@ export function RecipeLibrary() {
   const [viewingRecipe, setViewingRecipe] = useState<Recipe | null>(null)
   const [suggestingRecipe, setSuggestingRecipe] = useState<Recipe | null>(null)
   const [historyRecipe, setHistoryRecipe] = useState<Recipe | null>(null)
+
+  const [costs, setCosts] = useState<Record<string, { perPortionPence: number; priced: number; ingredients: number }>>({})
+
+  // Cost per portion from saved Ocado prices; recipes without any priced ingredient show nothing
+  useEffect(() => {
+    fetch("/api/ocado/recipe-costs")
+      .then((r) => (r.ok ? r.json() : { costs: {} }))
+      .then((d) => setCosts(d.costs ?? {}))
+      .catch(() => {})
+  }, [recipes.length])
 
   const [searchQuery, setSearchQuery] = useState("")
   const [cookingTimeFilter, setCookingTimeFilter] = useState<string>("all")
@@ -376,6 +386,7 @@ export function RecipeLibrary() {
                 onHistory={setHistoryRecipe}
                 onRatingChange={updateRating}
                 showActions={true}
+                cost={costs[recipe.id]}
               />
               {pantryItems.length > 0 && (
                 <div className="absolute top-2 right-2">

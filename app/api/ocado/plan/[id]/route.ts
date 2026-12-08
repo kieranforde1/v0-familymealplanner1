@@ -6,7 +6,7 @@ import { z } from "zod"
 const bodySchema = z.object({
   // The whole item list, after the user's changes (skips, hand-picked products)
   items: z.array(z.any()).optional(),
-  status: z.enum(["draft", "approved", "pushed"]).optional(),
+  status: z.enum(["draft", "approved", "pushed"]).optional(), // "bought" goes through /bought
 })
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {

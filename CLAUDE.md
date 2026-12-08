@@ -29,6 +29,11 @@ Migration scripts live in `scripts/`. Run them manually in the Supabase SQL edit
 - `007_add_recipe_calories.sql`
 - `008_grant_access.sql`
 - `009_ocado_basket.sql`
+- `010_portions_pantry_qty_cart.sql`
+- `011_basket_bought.sql`
+
+### Types
+`lib/supabase/database.types.ts` is generated from the schema and types `supabaseAdmin`. Regenerate it after a migration (Supabase MCP `generate_typescript_types`, or `supabase gen types typescript`). Builds type-check (`ignoreBuildErrors` is off), so a missing column shows up as a build error.
 
 ### Supabase schema grant requirement (from October 30, 2026)
 Any new table created in the `public` schema must include explicit grants or it won't be accessible via the Data API (PostgREST/supabase-js). Always add to new table migration scripts:
@@ -49,6 +54,13 @@ The shopping list's **Ocado basket** button (`components/ocado-basket.tsx`) work
 - `lib/ocado/select-product.ts` is the value rule: lowest price per unit, limited to products costing at most the cheapest option plus max(£ allowance, % allowance), with an overbuy cap for perishables. Allowances are per shelf life and editable in the UI (stored in `app_settings`).
 - Products and which ones suit each ingredient are in `ocado_products` and `ingredient_product_links`; baskets in `basket_runs`.
 - Ocado has no public API. Products get in via the review screen, a pasted JSON list (e.g. from Claude in Chrome), or the Chrome extension in `extensions/ocado-basket/`, whose `ocado-adapter.js` still needs Ocado's search and add-to-basket requests filling in.
+- Ingredient categories come from `lib/utils/categorize.ts` (used by the recipe parser).
+- Portions per recipe per week are stored on `shopping_list_recipes.portions`; shopping-list ticks are in `shopping_lists.in_cart` (synced across devices).
+- Pantry items can carry a quantity (`pantry_items.qty`/`unit`): the basket buys only the shortfall, and **Mark as bought** adds long-life leftovers to the pantry and takes off what the recipes use (`/api/ocado/plan/[id]/bought`).
+- Pasted products can be checked by Claude (`lib/ocado/match-products.ts`) to drop ones that aren't the ingredient.
+- Usage-aware headroom: `loadWeeklyUsage` averages the last 12 weeks of lists; the "wks" setting lets a bigger pack cover that many weeks of usual use.
+- Recipe cost per portion (`lib/ocado/recipe-cost.ts`, `/api/ocado/recipe-costs`) shows on recipe cards, pro rata from saved prices.
+- Weekly planning suggests recipes that use up pantry leftovers.
 - Tests: `pnpm test` (vitest, `tests/`).
 
 ## Key Conventions

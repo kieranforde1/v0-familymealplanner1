@@ -115,3 +115,27 @@ describe("selectProduct", () => {
     expect(s.choice).toBeNull()
   })
 })
+
+describe("usage-aware headroom", () => {
+  const oil = [c("250ml", 300, 250), c("500ml", 450, 500), c("1L", 800, 1000), c("3L", 2000, 3000)]
+  it("weekly use makes the 1L bottle eligible", () => {
+    // 60ml a week for 8 weeks = 480ml; at the 250ml bottle's rate (£12/l) that's £5.76 of headroom: 1L (£8) fits, 3L (£20) doesn't
+    const s = selectProduct({ ingredientKey: "olive oil", category: "cupboard", quantity: { qty: 30, unit: "ml" }, candidates: oil, weeklyUse: 60 })
+    expect(s.choice?.candidate.id).toBe("1L")
+    expect(s.reason).toMatch(/You use about 60 ml a week/)
+  })
+  it("rare use doesn't change the choice", () => {
+    const s = selectProduct({ ingredientKey: "olive oil", category: "cupboard", quantity: { qty: 30, unit: "ml" }, candidates: oil, weeklyUse: 2 })
+    expect(s.choice?.candidate.id).toBe("500ml")
+  })
+  it("doesn't apply to fresh food by default", () => {
+    const s = selectProduct({
+      ingredientKey: "spinach",
+      category: "fruit & veg",
+      quantity: { qty: 80, unit: "g" },
+      candidates: [c("100g", 100, 100, "g"), c("250g", 140, 250, "g")],
+      weeklyUse: 200,
+    })
+    expect(s.choice?.candidate.id).toBe("100g")
+  })
+})

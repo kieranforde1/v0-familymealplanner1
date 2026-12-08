@@ -62,17 +62,12 @@ export function AddRecipeDialog({ onAddRecipe }: AddRecipeDialogProps) {
   }
 
   const removeIngredient = (index: number) => {
-    console.log("[v0] Removing ingredient at index:", index)
-    console.log("[v0] Current ingredients:", ingredients)
-
     if (index < 0 || index >= ingredients.length) {
-      console.log("[v0] Invalid index for ingredient removal:", index)
       return
     }
 
     try {
       const updatedIngredients = ingredients.filter((_, i) => i !== index)
-      console.log("[v0] Updated ingredients:", updatedIngredients)
       setIngredients(updatedIngredients)
     } catch (error) {
       console.error("[v0] Error removing ingredient:", error)

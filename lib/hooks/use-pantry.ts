@@ -44,7 +44,6 @@ export function usePantry() {
       // Check if item already exists using normalized/alias-aware matching
       const exists = pantryItems.some((p) => ingredientsMatch(p.item, trimmedItem))
       if (exists) {
-        console.log("[v0] Pantry item already exists:", normalizedItem)
         return
       }
 
@@ -57,7 +56,6 @@ export function usePantry() {
       if (!response.ok) {
         const { error } = await response.json()
         if (error === "Item already exists") {
-          console.log("[v0] Pantry item already exists:", normalizedItem)
           return
         }
         throw new Error("Failed to add pantry item")

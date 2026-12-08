@@ -19,7 +19,7 @@ export interface Ingredient {
   recipe_id: string
   item: string
   amount: string
-  category: "fruit & veg" | "meat" | "dairy" | "cupboard" | "bread" | "freezer"
+  category: "fruit & veg" | "meat" | "dairy" | "cupboard" | "bread" | "freezer" | "other"
   created_at: string
 }
 
@@ -34,6 +34,9 @@ export interface Instruction {
 export interface PantryItem {
   id: string
   item: string
+  // How much is left, when known (e.g. leftovers recorded from an Ocado basket)
+  qty?: number | null
+  unit?: "g" | "ml" | "each" | null
   user_id: string
   created_at: string
   checked?: boolean

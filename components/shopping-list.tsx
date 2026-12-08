@@ -19,6 +19,7 @@ import { EditRecipeDialog } from "@/components/edit-recipe-dialog"
 import { Edit } from "lucide-react"
 import dynamic from "next/dynamic"
 import { aggregateNeeds } from "@/lib/shopping/aggregate"
+import { formatQuantity } from "@/lib/utils/quantity"
 
 // Loaded on demand, like the dialogs in recipe-library.tsx
 const OcadoBasket = dynamic(() => import("@/components/ocado-basket").then((m) => m.OcadoBasket), { ssr: false })
@@ -60,8 +61,6 @@ export function ShoppingList() {
   const selectedRecipes =
     selectedShoppingList?.recipes.filter((r) => r.recipe && r.recipe.id && r.recipe.name && r.recipe.ingredients) || []
 
-  console.log("[v0] Shopping list component - selectedShoppingList:", selectedShoppingList)
-  console.log("[v0] Shopping list component - selectedRecipes:", selectedRecipes)
 
   // One entry per ingredient, with amounts from different recipes added up
   const generateShoppingListItems = () => {
@@ -92,7 +91,7 @@ export function ShoppingList() {
     shoppingListByCategory.get(category)!.push(item)
   })
 
-  const filteredShoppingListByCategory = new Map()
+  const filteredShoppingListByCategory = new Map<string, typeof shoppingListItems>()
 
   if (showPantryItems) {
     for (const [category, items] of shoppingListByCategory.entries()) {
@@ -454,6 +453,11 @@ export function ShoppingList() {
                           className={`text-sm capitalize flex-1 ${item.checked ? "line-through text-muted-foreground" : ""}`}
                         >
                           {item.item}
+                          {item.qty != null && item.unit && (
+                            <span className="ml-1 text-xs text-muted-foreground normal-case">
+                              · {formatQuantity({ qty: Number(item.qty), unit: item.unit })}
+                            </span>
+                          )}
                         </span>
                         <Button
                           variant="ghost"

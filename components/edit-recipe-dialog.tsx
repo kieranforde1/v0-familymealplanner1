@@ -263,7 +263,7 @@ export function EditRecipeDialog({
                   onDragOver={handleDragOver}
                   onDrop={() => handleDrop(index)}
                 >
-                  <GripVertical size={16} className="flex-shrink-0 mt-1 text-muted-foreground" />
+                  <GripVertical className="flex-shrink-0 mt-1 text-muted-foreground" />
                   <div className="flex-shrink-0 w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center text-sm font-medium">
                     {index + 1}
                   </div>
