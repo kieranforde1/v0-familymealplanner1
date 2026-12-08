@@ -60,3 +60,14 @@ export function isCronRequest(request: Request): boolean {
   if (!secret) return false
   return safeEqual(request.headers.get("authorization") ?? "", `Bearer ${secret}`)
 }
+
+// For the Ocado browser extension, which can't share the app's login cookie.
+// It sends `Authorization: Bearer <OCADO_EXTENSION_TOKEN>`, and is only let
+// into the /api/ocado routes.
+const MIN_EXTENSION_TOKEN_LENGTH = 32
+
+export function isExtensionRequest(request: Request): boolean {
+  const token = process.env.OCADO_EXTENSION_TOKEN ?? ""
+  if (token.length < MIN_EXTENSION_TOKEN_LENGTH) return false
+  return safeEqual(request.headers.get("authorization") ?? "", `Bearer ${token}`)
+}

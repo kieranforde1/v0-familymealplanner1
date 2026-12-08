@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest"
+import { aggregateNeeds } from "../lib/shopping/aggregate"
+
+const recipe = (name: string, ingredients: [string, string, string?][], servings = 4) => ({
+  name,
+  servings,
+  ingredients: ingredients.map(([item, amount, category]) => ({ item, amount, category: category ?? "cupboard" })),
+})
+
+describe("aggregateNeeds", () => {
+  it("adds the same ingredient across recipes", () => {
+    const needs = aggregateNeeds([
+      recipe("Chilli", [["beef mince", "500 g", "meat"]]),
+      recipe("Bolognese", [["minced beef", "400g", "meat"]]),
+    ])
+    expect(needs).toHaveLength(1)
+    expect(needs[0].quantity).toEqual({ qty: 900, unit: "g" })
+    expect(needs[0].recipes).toEqual(["Chilli", "Bolognese"])
+    expect(needs[0].display).toBe("900 g")
+  })
+
+  it("keeps unquantified amounts as extras", () => {
+    const needs = aggregateNeeds([recipe("A", [["olive oil", "2 tbsp"]]), recipe("B", [["olive oil", "to taste"]])])
+    expect(needs[0].quantity).toEqual({ qty: 30, unit: "ml", approx: true })
+    expect(needs[0].display).toBe("≈ 30 ml + to taste")
+  })
+
+  it("converts counts to grams when mixed with grams", () => {
+    const needs = aggregateNeeds([
+      recipe("A", [["onion", "2", "fruit & veg"]]),
+      recipe("B", [["onions", "200 g", "fruit & veg"]]),
+    ])
+    expect(needs[0].quantity?.unit).toBe("g")
+    expect(needs[0].quantity?.qty).toBe(500)
+  })
+
+  it("takes the count unit from the name", () => {
+    const needs = aggregateNeeds([recipe("A", [["garlic cloves", "3, crushed", "fruit & veg"]]), recipe("B", [["garlic", "2 cloves"]])])
+    expect(needs).toHaveLength(1)
+    expect(needs[0].quantity).toEqual({ qty: 5, unit: "each", countUnit: "clove" })
+  })
+
+  it("scales by portions", () => {
+    const needs = aggregateNeeds([recipe("A", [["rice", "300 g"]], 4)], [], { A: 6 })
+    expect(needs[0].quantity?.qty).toBe(450)
+  })
+
+  it("flags pantry items", () => {
+    const needs = aggregateNeeds([recipe("A", [["salt", "to taste"], ["rice", "300 g"]])], ["Salt"])
+    expect(needs.find((n) => n.key === "salt")?.inPantry).toBe(true)
+    expect(needs.find((n) => n.key === "rice")?.inPantry).toBe(false)
+  })
+})
+
+describe("ingredientKey", () => {
+  it("keeps dried spices apart from fresh", async () => {
+    const { ingredientKey } = await import("../lib/shopping/aggregate")
+    expect(ingredientKey("ground ginger")).toBe("ground ginger")
+    expect(ingredientKey("ginger powder")).toBe("ground ginger")
+    expect(ingredientKey("ginger")).toBe("ginger")
+    expect(ingredientKey("ground coriander")).toBe("ground cilantro")
+    expect(ingredientKey("coriander powder")).toBe("ground cilantro")
+    expect(ingredientKey("fresh coriander")).toBe("cilantro")
+    expect(ingredientKey("dried oregano")).toBe("dried oregano")
+    expect(ingredientKey("ground cumin")).toBe("cumin")
+    expect(ingredientKey("beef mince")).toBe("ground beef")
+    expect(ingredientKey("chicken breast, boneless")).toBe("chicken breast")
+  })
+})

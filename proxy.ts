@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { SESSION_COOKIE, isValidSessionToken } from "@/lib/session"
+import { SESSION_COOKIE, isExtensionRequest, isValidSessionToken } from "@/lib/session"
 
 // Everything needs a valid login cookie except these exact paths. They're
 // listed in full, not matched by file extension, because a rule like "allow
@@ -19,6 +19,11 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   if (OPEN_PATHS.has(pathname) || isValidSessionToken(request.cookies.get(SESSION_COOKIE)?.value)) {
+    return NextResponse.next()
+  }
+
+  // The Ocado browser extension uses a token instead of the login cookie
+  if ((pathname === "/api/ocado" || pathname.startsWith("/api/ocado/")) && isExtensionRequest(request)) {
     return NextResponse.next()
   }
 
