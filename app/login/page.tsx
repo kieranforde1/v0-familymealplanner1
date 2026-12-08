@@ -1,4 +1,5 @@
 import { isGateConfigured } from "@/lib/session"
+import { FamilyLink } from "./family-link"
 
 const ERRORS: Record<string, string> = {
   wrong: "That passphrase isn't right. Try again.",
@@ -19,7 +20,7 @@ export default async function LoginPage({
 
   return (
     <div className="flex min-h-svh items-center justify-center p-6">
-      <form action="/api/login" method="post" className="flex w-full max-w-sm flex-col gap-4">
+      <form id="login-form" action="/api/login" method="post" className="flex w-full max-w-sm flex-col gap-4">
         <h1 className="text-2xl font-semibold">Family Meal Planner</h1>
         <label className="flex flex-col gap-2 text-sm font-medium">
           Passphrase
@@ -42,6 +43,7 @@ export default async function LoginPage({
           Log in
         </button>
       </form>
+      <FamilyLink formId="login-form" />
     </div>
   )
 }

@@ -80,7 +80,9 @@ Supabase pauses free projects after 7 days without activity, so Vercel pings the
 
 ## How the login works
 
-There's one passphrase for the whole household. `proxy.ts` checks every page and API route for a signed cookie, which lasts 90 days. If the passphrase or secret is missing, nobody gets in. To log everyone out, change `APP_PASSPHRASE`.
+There's one passphrase for the whole household. `proxy.ts` checks every page and API route for a signed cookie, which lasts a year. If the passphrase or secret is missing, nobody gets in. To log everyone out, change `APP_PASSPHRASE`.
+
+To save your household typing it, send them a private link: your site's address, then `/login#` and the passphrase. Opening it once on each device logs them in. Anyone with the link can get in, so treat it like the passphrase. A passphrase made of letters, numbers and hyphens works best in a link.
 
 After 10 wrong tries an address has to wait 15 minutes. That count is kept in each server's memory, so it slows guessing but doesn't stop it. Use a long passphrase.
 
@@ -90,4 +92,5 @@ To check the login after a change:
 2. Open `/api/recipes`. You should see `{"error":"Not logged in"}`.
 3. Log in with a wrong passphrase. You should see an error.
 4. Log in with the right one. You should see your recipes.
-5. In a private window, open `/api/cron/keep-alive`. You should see `{"error":"Unauthorized"}`.
+5. Open your private link in a new private window. You should go straight to your recipes.
+6. In a private window, open `/api/cron/keep-alive`. You should see `{"error":"Unauthorized"}`.

@@ -5,7 +5,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto"
 // The passphrase itself is never stored in the cookie.
 
 export const SESSION_COOKIE = "session"
-export const SESSION_SECONDS = 60 * 60 * 24 * 90 // 90 days
+export const SESSION_SECONDS = 60 * 60 * 24 * 365 // a year
 
 const MIN_PASSPHRASE_LENGTH = 12
 const MIN_SECRET_LENGTH = 32
