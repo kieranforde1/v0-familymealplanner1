@@ -16,7 +16,7 @@ export default async function LoginPage({
     ? typeof error === "string"
       ? ERRORS[error]
       : undefined
-    : "This app isn't set up yet. Add APP_PASSPHRASE (at least 12 characters) and SESSION_SECRET (at least 32) to its environment variables."
+    : "This app isn't set up yet. Add APP_PASSPHRASE (at least 4 characters) and SESSION_SECRET (at least 32) to its environment variables."
 
   return (
     <div className="flex min-h-svh items-center justify-center p-6">

@@ -7,7 +7,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto"
 export const SESSION_COOKIE = "session"
 export const SESSION_SECONDS = 60 * 60 * 24 * 365 // a year
 
-const MIN_PASSPHRASE_LENGTH = 12
+const MIN_PASSPHRASE_LENGTH = 4
 const MIN_SECRET_LENGTH = 32
 
 // Returns null if the gate isn't set up. Callers treat that as "nobody gets

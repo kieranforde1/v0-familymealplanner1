@@ -8,6 +8,7 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
+    environment: Production  # secrets can be saved here or on the repository
     steps:
       - name: Ping keep-alive endpoint
         env:
@@ -15,7 +16,7 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
-            echo "Set the APP_URL and CRON_SECRET repository secrets first."
+            echo "Set the APP_URL and CRON_SECRET secrets first."
             exit 1
           fi
           response=$(curl -s -o /tmp/body.txt -w "%{http_code}" \

@@ -53,7 +53,7 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase project. Both are public by design. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Full access to your database. Keep it secret. |
 | `ANTHROPIC_API_KEY` | The AI recipe features. |
-| `APP_PASSPHRASE` | What you type to log in. At least 12 characters. |
+| `APP_PASSPHRASE` | What you type to log in. At least 4 characters, but longer is safer. |
 | `SESSION_SECRET` | Signs the login cookie. At least 32 characters. |
 | `CRON_SECRET` | Lets the keep-alive job in. Use a long random value. |
 
