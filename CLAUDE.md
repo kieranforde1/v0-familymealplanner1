@@ -32,6 +32,7 @@ Migration scripts live in `scripts/`. Run them manually in the Supabase SQL edit
 - `010_portions_pantry_qty_cart.sql`
 - `011_basket_bought.sql`
 - `012_orders_stock_meals.sql`
+- `013_freezer_past_orders.sql`
 
 ### Types
 `lib/supabase/database.types.ts` is generated from the schema and types `supabaseAdmin`. Regenerate it after a migration (Supabase MCP `generate_typescript_types`, or `supabase gen types typescript`). Builds type-check (`ignoreBuildErrors` is off), so a missing column shows up as a build error.
@@ -71,6 +72,8 @@ The shopping list's **Ocado basket** button (`components/ocado-basket.tsx`) work
 - `product_profiles`: what each product name is (ingredient key, spending category, storage, life in days, pack size, brand), from Claude once per name (`profile-products.ts`), editable later.
 - `stock_items` are built from deliveries in the last 21 days (`syncStock`), with use-by = delivery date + life days. Hand-edited items are left alone; a newer delivery of the same product marks the older one `replaced`. Marking a planned recipe **Cooked** takes what it used out of stock (`useStockForRecipe`). The basket counts stock as well as the pantry.
 - Spending page: `lib/orders/insights.ts` (pure, tested) for weekly spend, categories, price changes, own-label swaps, returns, regulars and waste; `/api/ocado/insights/summary` asks Claude for a short write-up.
+- Past orders from the Ocado account: the Stock page has a prompt for Claude in Chrome and a paste box; `lib/orders/past-orders.ts` reads the JSON, `applyPastOrder` saves it with `source = 'account'` (a delivery-day email for the same order wins).
+- Freezer (`lib/orders/freezer.ts`, pure, tested): freezer items never get marked replaced or tidied away; they show under "Use soon" two weeks before their eat-by date (home-frozen 90 days, bought frozen with no date 180). Home-cooked meals are `stock_items` with `recipe_id` (quantity = portions). A planned meal with `shopping_list_recipes.from_freezer` needs nothing bought, and marking it eaten takes portions out of the freezer. Weekly planning suggests recipes for frozen ingredients and says when to take meat, fish or meals out to defrost.
 - Meal slots: `recipes.meal_types`, and per planned recipe `meal_slot`, `times` (e.g. the same lunch 5 times) and `cooked_at`. Shopping amounts use `plannedPortions` in `lib/meals.ts`.
 
 ## Key Conventions

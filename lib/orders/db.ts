@@ -5,6 +5,7 @@ import { ingredientKey } from "@/lib/shopping/aggregate"
 import { parseOcadoEmail, ukDate, type ParsedEmail } from "./parse-email"
 import { profileProducts } from "./profile-products"
 import { extractWithClaude } from "./extract-with-claude"
+import type { PastOrder } from "./past-orders"
 
 export interface IncomingEmail {
   messageId: string
@@ -186,6 +187,43 @@ export async function applyEmail(email: IncomingEmail, force = false): Promise<A
   }
 }
 
+/**
+ * Saves one order pasted from the Ocado account. A delivery-day email for the same order
+ * wins (it has substitutes and offers in detail); otherwise the account's record is used.
+ */
+export async function applyPastOrder(o: PastOrder, today = ukDate(new Date().toISOString())): Promise<"added" | "updated" | "kept"> {
+  const now = new Date().toISOString()
+  const order = await findOrder({ orderNo: o.orderNo, deliveryDate: o.deliveryDate })
+  if (order?.source === "delivery" || (order && o.status === "cancelled" && order.status !== "cancelled")) {
+    if (!order.order_no && o.orderNo) {
+      const { error } = await supabaseAdmin.from("ocado_orders").update({ order_no: o.orderNo, updated_at: now }).eq("id", order.id)
+      if (error) throw error
+    }
+    return "kept"
+  }
+  const fields = {
+    delivery_date: o.deliveryDate,
+    order_no: o.orderNo ?? order?.order_no ?? null,
+    source: "account",
+    status: o.status === "cancelled" ? "cancelled" : o.deliveryDate <= today ? "delivered" : "ordered",
+    total_pence: o.totalPence ?? order?.total_pence ?? null,
+    subtotal_pence: o.lines.reduce((sum, l) => sum + l.pricePence, 0) || null,
+    updated_at: now,
+  }
+  let id: string
+  if (order) {
+    const { error } = await supabaseAdmin.from("ocado_orders").update(fields).eq("id", order.id)
+    if (error) throw error
+    id = order.id
+  } else {
+    const { data, error } = await supabaseAdmin.from("ocado_orders").insert(fields).select("id").single()
+    if (error) throw error
+    id = data.id
+  }
+  if (o.status !== "cancelled") await replaceLines(id, o.lines)
+  return order ? "updated" : "added"
+}
+
 /** Product names in orders that haven't been profiled yet */
 export async function unprofiledProducts(limit = 200): Promise<string[]> {
   const [{ data: lines, error }, { data: profiles, error: pError }] = await Promise.all([
@@ -295,13 +333,15 @@ export async function syncStock(today = ukDate(new Date().toISOString())): Promi
   // A newer delivery of the same product means the older pack has most likely gone
   const { data: inStock, error: sError } = await supabaseAdmin
     .from("stock_items")
-    .select("id, product_name, arrived_on, edited")
+    .select("id, product_name, arrived_on, edited, storage, frozen, recipe_id")
     .eq("status", "in_stock")
     .order("arrived_on", { ascending: false })
   if (sError) throw sError
   const newest = new Map<string, string>()
   const replaced: string[] = []
   for (const s of inStock ?? []) {
+    // Freezer food keeps, so there's often more than one pack of it
+    if (s.storage === "freezer" || s.frozen || s.recipe_id) continue
     const latest = newest.get(s.product_name)
     if (!latest) newest.set(s.product_name, s.arrived_on)
     else if (s.arrived_on < latest && !s.edited) replaced.push(s.id)
@@ -320,6 +360,7 @@ export async function syncStock(today = ukDate(new Date().toISOString())): Promi
     .update({ status: "used", finished_at: new Date().toISOString() })
     .eq("status", "in_stock")
     .eq("frozen", false)
+    .neq("storage", "freezer")
     .eq("edited", false)
     .lt("use_by", stale)
   if (tError) throw tError

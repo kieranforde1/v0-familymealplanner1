@@ -16,7 +16,7 @@ const SETTINGS_KEY = "ocado_selection"
 export async function loadNeeds(listId?: string | null): Promise<{ list: { id: string; name: string } | null; needs: Need[] }> {
   let query = supabaseAdmin
     .from("shopping_lists")
-    .select("id, name, shopping_list_recipes ( recipe_id, portions, times )")
+    .select("id, name, shopping_list_recipes ( recipe_id, portions, times, from_freezer )")
     .order("created_at", { ascending: false })
     .limit(1)
   if (listId) query = query.eq("id", listId)
@@ -25,7 +25,10 @@ export async function loadNeeds(listId?: string | null): Promise<{ list: { id: s
   const list = (lists as any[] | null)?.[0]
   if (!list) return { list: null, needs: [] }
 
-  const links: { recipe_id: string; portions: number | null; times: number }[] = list.shopping_list_recipes ?? []
+  // Meals eaten from the freezer need nothing bought
+  const links: { recipe_id: string; portions: number | null; times: number }[] = (list.shopping_list_recipes ?? []).filter(
+    (l: { from_freezer?: boolean }) => !l.from_freezer,
+  )
   const recipeIds = links.map((r) => r.recipe_id)
   if (recipeIds.length === 0) return { list: { id: list.id, name: list.name }, needs: [] }
 
@@ -189,7 +192,7 @@ export async function loadWeeklyUsage(excludeListId?: string | null): Promise<Ma
   const since = new Date(Date.now() - 84 * 24 * 60 * 60 * 1000).toISOString()
   let query = supabaseAdmin
     .from("shopping_lists")
-    .select("id, created_at, shopping_list_recipes ( recipe_id, portions, times )")
+    .select("id, created_at, shopping_list_recipes ( recipe_id, portions, times, from_freezer )")
     .gte("created_at", since)
   if (excludeListId) query = query.neq("id", excludeListId)
   const { data: lists, error } = await query
@@ -208,7 +211,9 @@ export async function loadWeeklyUsage(excludeListId?: string | null): Promise<Ma
   const byId = new Map(((recipes as any[]) ?? []).map((r) => [r.id, r]))
 
   for (const list of rows) {
-    const links: { recipe_id: string; portions: number | null; times: number }[] = list.shopping_list_recipes ?? []
+    const links: { recipe_id: string; portions: number | null; times: number }[] = (list.shopping_list_recipes ?? []).filter(
+      (l: { from_freezer?: boolean }) => !l.from_freezer,
+    )
     const listRecipes = links.map((l) => byId.get(l.recipe_id)).filter(Boolean)
     const portions: Record<string, number> = {}
     for (const l of links) {

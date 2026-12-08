@@ -17,6 +17,8 @@ export interface RecipeWithUseBy {
   mealSlot: MealSlot
   times: number
   cookedAt?: string
+  // Eaten from a batch in the freezer, so nothing to buy
+  fromFreezer?: boolean
 }
 
 export interface ShoppingList {
@@ -51,6 +53,7 @@ async function fetchShoppingLists(recipes: Recipe[]): Promise<ShoppingList[]> {
         meal_slot?: string
         times?: number
         cooked_at?: string | null
+        from_freezer?: boolean
       }) => {
         const recipe = recipes.find((r) => r.id === slr.recipe_id)
         if (!recipe) return null
@@ -61,6 +64,7 @@ async function fetchShoppingLists(recipes: Recipe[]): Promise<ShoppingList[]> {
           mealSlot: (slr.meal_slot as MealSlot) ?? "dinner",
           times: slr.times ?? 1,
           cookedAt: slr.cooked_at ?? undefined,
+          fromFreezer: slr.from_freezer ?? false,
         }
       })
       .filter((r: RecipeWithUseBy | null): r is RecipeWithUseBy => r !== null),
@@ -148,7 +152,7 @@ export function useShoppingLists() {
   )
 
   const addRecipeToList = useCallback(
-    async (listId: string, recipeId: string, useByDate?: string) => {
+    async (listId: string, recipeId: string, useByDate?: string, fromFreezer = false) => {
       const recipe = recipes.find((r) => r.id === recipeId)
       if (!recipe) {
         console.error("[v0] Recipe not found:", recipeId)
@@ -159,7 +163,7 @@ export function useShoppingLists() {
         const response = await fetch(`/api/shopping-lists/${listId}/recipes`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ recipe_id: recipeId, use_by_date: useByDate }),
+          body: JSON.stringify({ recipe_id: recipeId, use_by_date: useByDate, from_freezer: fromFreezer }),
         })
 
         if (!response.ok) {
@@ -176,12 +180,14 @@ export function useShoppingLists() {
             list.id === listId
               ? {
                   ...list,
-                  recipes: [...list.recipes, { recipe, useByDate, mealSlot: defaultSlot(recipe), times: 1 }],
+                  recipes: [...list.recipes, { recipe, useByDate, mealSlot: defaultSlot(recipe), times: 1, fromFreezer }],
                 }
               : list,
           ),
           false,
         )
+        // The server sets portions from what's in the freezer
+        if (fromFreezer) mutate()
       } catch (err) {
         console.error("[v0] Error adding recipe to list:", err)
         throw new Error("Failed to add recipe to list")

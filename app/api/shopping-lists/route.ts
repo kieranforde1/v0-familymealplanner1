@@ -14,7 +14,8 @@ export async function GET() {
           portions,
           meal_slot,
           times,
-          cooked_at
+          cooked_at,
+          from_freezer
         )
       `,
       )
