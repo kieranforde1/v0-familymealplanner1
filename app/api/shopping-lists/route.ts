@@ -10,7 +10,8 @@ export async function GET() {
         *,
         shopping_list_recipes (
           recipe_id,
-          use_by_date
+          use_by_date,
+          portions
         )
       `,
       )

@@ -15,7 +15,6 @@ import { useState, useEffect } from "react"
 import { toast } from "@/hooks/use-toast"
 import { Checkbox } from "@/components/ui/checkbox"
 import type { Recipe } from "@/lib/types"
-import { useLocalStorage } from "@/lib/hooks/use-local-storage"
 import { EditRecipeDialog } from "@/components/edit-recipe-dialog"
 import { Edit } from "lucide-react"
 import dynamic from "next/dynamic"
@@ -25,7 +24,7 @@ import { aggregateNeeds } from "@/lib/shopping/aggregate"
 const OcadoBasket = dynamic(() => import("@/components/ocado-basket").then((m) => m.OcadoBasket), { ssr: false })
 
 export function ShoppingList() {
-  const { shoppingLists, loading: shoppingListsLoading } = useShoppingLists()
+  const { shoppingLists, loading: shoppingListsLoading, setInCart } = useShoppingLists()
   const { recipes, loading: recipesLoading, updateRecipe } = useRecipes()
 
   const {
@@ -39,17 +38,11 @@ export function ShoppingList() {
   const [newPantryItem, setNewPantryItem] = useState("")
   const [isAddingPantryItem, setIsAddingPantryItem] = useState(false)
   const [showPantryItems, setShowPantryItems] = useState(true)
-  const [cartItemsArray, setCartItemsArray] = useLocalStorage<string[]>("meal-planner-cart-items", [])
-  const [cartItems, setCartItems] = useState<Set<string>>(new Set(cartItemsArray))
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null)
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null)
   const [isRecipeSidebarOpen, setIsRecipeSidebarOpen] = useState(false)
   const [editingRecipeFromSidebar, setEditingRecipeFromSidebar] = useState<Recipe | null>(null)
   const [isOcadoOpen, setIsOcadoOpen] = useState(false)
-
-  useEffect(() => {
-    setCartItems(new Set(cartItemsArray))
-  }, [cartItemsArray])
 
   useEffect(() => {
     if (!selectedGroupId && shoppingLists.length > 0) {
@@ -61,6 +54,9 @@ export function ShoppingList() {
     ? shoppingLists.find((list) => list.id === selectedGroupId)
     : shoppingLists[0] || null
 
+  // Ticks are stored on the list, so they show on every device
+  const cartItems = new Set(selectedShoppingList?.inCart ?? [])
+
   const selectedRecipes =
     selectedShoppingList?.recipes.filter((r) => r.recipe && r.recipe.id && r.recipe.name && r.recipe.ingredients) || []
 
@@ -69,8 +65,14 @@ export function ShoppingList() {
 
   // One entry per ingredient, with amounts from different recipes added up
   const generateShoppingListItems = () => {
-    const validRecipes = selectedRecipes.map((r) => r.recipe).filter((r) => r && r.name && r.ingredients)
-    return aggregateNeeds(validRecipes).map((need) => ({
+    const valid = selectedRecipes.filter((r) => r.recipe && r.recipe.name && r.recipe.ingredients)
+    const portions: Record<string, number> = {}
+    for (const r of valid) if (r.portions) portions[r.recipe.name] = r.portions
+    return aggregateNeeds(
+      valid.map((r) => r.recipe),
+      [],
+      portions,
+    ).map((need) => ({
       item: need.name,
       amount: need.display || "1",
       category: need.category || "Other",
@@ -130,16 +132,13 @@ export function ShoppingList() {
   }
 
   const toggleCartItem = (itemName: string) => {
-    setCartItems((prev) => {
-      const newSet = new Set(prev)
-      if (newSet.has(itemName)) {
-        newSet.delete(itemName)
-      } else {
-        newSet.add(itemName)
-      }
-      setCartItemsArray(Array.from(newSet))
-      return newSet
-    })
+    if (!selectedShoppingList) return
+    const next = new Set(cartItems)
+    if (next.has(itemName)) next.delete(itemName)
+    else next.add(itemName)
+    setInCart(selectedShoppingList.id, Array.from(next)).catch(() =>
+      toast({ title: "Couldn't save the tick", variant: "destructive" }),
+    )
   }
 
   const handleAddPantryItem = async (e: React.FormEvent) => {

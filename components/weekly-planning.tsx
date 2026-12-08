@@ -17,6 +17,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { ChefHat } from "@/components/ui/icons"
 import { cn } from "@/lib/utils"
 import type { Recipe } from "@/lib/types"
+import { toast } from "@/hooks/use-toast"
 
 interface RecipeLibrarySidebarProps {
   searchQuery: string
@@ -235,6 +236,7 @@ export function WeeklyPlanning() {
     addRecipeToList,
     removeRecipeFromList,
     updateRecipeUseByDate,
+    updateRecipePortions,
     deleteShoppingList,
     clearAllShoppingLists,
   } = useShoppingLists()
@@ -329,6 +331,18 @@ export function WeeklyPlanning() {
       await removeRecipeFromList(selectedGroup.id, recipeId)
     } catch (error) {
       console.error("Failed to remove recipe from shopping list:", error)
+    }
+  }
+
+  const handlePortionsChange = async (recipe: Recipe, current: number, change: number) => {
+    if (!selectedGroup) return
+    const next = Math.max(1, Math.min(100, current + change))
+    if (next === current) return
+    try {
+      // Back to the recipe's own servings is stored as "not set"
+      await updateRecipePortions(selectedGroup.id, recipe.id, next === (recipe.servings ?? 4) ? null : next)
+    } catch {
+      toast({ title: "Couldn't change portions", variant: "destructive" })
     }
   }
 
@@ -687,6 +701,30 @@ export function WeeklyPlanning() {
                                     <Badge variant="outline" className="text-xs">
                                       {recipeWithUseBy.recipe.cooking_time}m
                                     </Badge>
+                                    {(() => {
+                                      const portions = recipeWithUseBy.portions ?? recipeWithUseBy.recipe.servings ?? 4
+                                      return (
+                                        <div className="flex items-center rounded-md border h-6 text-xs" title="Portions this week">
+                                          <button
+                                            type="button"
+                                            className="px-1.5 h-full hover:bg-muted rounded-l-md"
+                                            onClick={() => handlePortionsChange(recipeWithUseBy.recipe, portions, -1)}
+                                            aria-label="Fewer portions"
+                                          >
+                                            −
+                                          </button>
+                                          <span className={`px-1 ${recipeWithUseBy.portions ? "font-semibold" : ""}`}>🍽 {portions}</span>
+                                          <button
+                                            type="button"
+                                            className="px-1.5 h-full hover:bg-muted rounded-r-md"
+                                            onClick={() => handlePortionsChange(recipeWithUseBy.recipe, portions, 1)}
+                                            aria-label="More portions"
+                                          >
+                                            +
+                                          </button>
+                                        </div>
+                                      )
+                                    })()}
                                     {/* Mobile: Use native date input directly for better iOS/Chrome support */}
                                     {isMobile ? (
                                       <div className="relative">

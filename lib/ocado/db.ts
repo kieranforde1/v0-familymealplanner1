@@ -12,7 +12,7 @@ const SETTINGS_KEY = "ocado_selection"
 export async function loadNeeds(listId?: string | null): Promise<{ list: { id: string; name: string } | null; needs: Need[] }> {
   let query = supabaseAdmin
     .from("shopping_lists")
-    .select("id, name, shopping_list_recipes ( recipe_id )")
+    .select("id, name, shopping_list_recipes ( recipe_id, portions )")
     .order("created_at", { ascending: false })
     .limit(1)
   if (listId) query = query.eq("id", listId)
@@ -21,17 +21,23 @@ export async function loadNeeds(listId?: string | null): Promise<{ list: { id: s
   const list = (lists as any[] | null)?.[0]
   if (!list) return { list: null, needs: [] }
 
-  const recipeIds: string[] = (list.shopping_list_recipes ?? []).map((r: { recipe_id: string }) => r.recipe_id)
+  const links: { recipe_id: string; portions: number | null }[] = list.shopping_list_recipes ?? []
+  const recipeIds = links.map((r) => r.recipe_id)
   if (recipeIds.length === 0) return { list: { id: list.id, name: list.name }, needs: [] }
 
   const [{ data: recipes, error: recipesError }, { data: pantry, error: pantryError }] = await Promise.all([
-    supabaseAdmin.from("recipes").select("name, servings, ingredients ( item, amount, category )").in("id", recipeIds),
+    supabaseAdmin.from("recipes").select("id, name, servings, ingredients ( item, amount, category )").in("id", recipeIds),
     supabaseAdmin.from("pantry_items").select("item"),
   ])
   if (recipesError) throw recipesError
   if (pantryError) throw pantryError
 
-  const needs = aggregateNeeds((recipes as any[]) ?? [], ((pantry as any[]) ?? []).map((p) => p.item))
+  const portions: Record<string, number> = {}
+  for (const r of (recipes as any[]) ?? []) {
+    const wanted = links.find((l) => l.recipe_id === r.id)?.portions
+    if (wanted) portions[r.name] = wanted
+  }
+  const needs = aggregateNeeds((recipes as any[]) ?? [], ((pantry as any[]) ?? []).map((p) => p.item), portions)
   return { list: { id: list.id, name: list.name }, needs }
 }
 

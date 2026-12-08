@@ -22,7 +22,7 @@ Return ONLY valid JSON with no markdown fences, no explanation, and no extra tex
   "instructions": ["step 1", "step 2"]
 }
 
-Category guidance: "cupboard" covers dry goods, canned goods, oils, sauces, spices. "fruit & veg" covers all fresh produce. cooking_time should be total minutes (prep + cook); estimate 30 if unknown.
+Category guidance: "cupboard" covers dry goods, tins and jars (including chopped tomatoes, coconut milk, mayonnaise), stock, oils, sauces, pastes, dried herbs and spices. "fruit & veg" covers all fresh produce, including fresh herbs, garlic, ginger and chillies. "meat" includes fish. "freezer" is only for things bought frozen. cooking_time should be total minutes (prep + cook); estimate 30 if unknown.
 
 If the image(s) do not contain a recipe, return exactly: {"error": "No recipe found in image"}`
 
