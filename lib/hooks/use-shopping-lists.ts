@@ -10,6 +10,8 @@ const REVALIDATE_INTERVAL = 60 * 60 * 1000 // 1 hour in milliseconds
 export interface RecipeWithUseBy {
   recipe: Recipe
   useByDate?: string
+  // Portions wanted this week; undefined = the recipe's own servings
+  portions?: number
 }
 
 export interface ShoppingList {
@@ -17,6 +19,8 @@ export interface ShoppingList {
   name: string
   recipes: RecipeWithUseBy[]
   shopped: boolean
+  // Items ticked as in the cart, shared across devices
+  inCart: string[]
   created_at: string
 }
 
@@ -32,14 +36,16 @@ async function fetchShoppingLists(recipes: Recipe[]): Promise<ShoppingList[]> {
     id: list.id,
     name: list.name,
     shopped: list.shopped,
+    inCart: list.in_cart ?? [],
     created_at: list.created_at,
     recipes: (list.shopping_list_recipes || [])
-      .map((slr: { recipe_id: string; use_by_date: string | null }) => {
+      .map((slr: { recipe_id: string; use_by_date: string | null; portions: number | null }) => {
         const recipe = recipes.find((r) => r.id === slr.recipe_id)
         if (!recipe) return null
         return {
           recipe,
           useByDate: slr.use_by_date || undefined,
+          portions: slr.portions ?? undefined,
         }
       })
       .filter((r): r is RecipeWithUseBy => r !== null),
@@ -83,6 +89,7 @@ export function useShoppingLists() {
           id: newList.id,
           name: newList.name,
           shopped: newList.shopped,
+          inCart: [],
           created_at: newList.created_at,
           recipes: [],
         }
@@ -316,9 +323,56 @@ export function useShoppingLists() {
     }
   }, [mutate])
 
+  const updateRecipePortions = useCallback(
+    async (listId: string, recipeId: string, portions: number | null) => {
+      mutate(
+        shoppingLists.map((list) =>
+          list.id === listId
+            ? {
+                ...list,
+                recipes: list.recipes.map((r) => (r.recipe.id === recipeId ? { ...r, portions: portions ?? undefined } : r)),
+              }
+            : list,
+        ),
+        false,
+      )
+      const response = await fetch(`/api/shopping-lists/${listId}/recipes/${recipeId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ portions }),
+      })
+      if (!response.ok) {
+        mutate()
+        throw new Error("Failed to update portions")
+      }
+    },
+    [shoppingLists, mutate],
+  )
+
+  const setInCart = useCallback(
+    async (listId: string, inCart: string[]) => {
+      mutate(
+        shoppingLists.map((list) => (list.id === listId ? { ...list, inCart } : list)),
+        false,
+      )
+      const response = await fetch(`/api/shopping-lists/${listId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ in_cart: inCart }),
+      })
+      if (!response.ok) {
+        mutate()
+        throw new Error("Failed to save cart")
+      }
+    },
+    [shoppingLists, mutate],
+  )
+
   return {
     shoppingLists,
     loading: isLoading,
+    updateRecipePortions,
+    setInCart,
     createShoppingList,
     renameShoppingList,
     addRecipeToList,

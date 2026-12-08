@@ -50,6 +50,10 @@ export function ingredientKey(item: string): string {
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase()
+    // Words that describe quality or size, not what to buy
+    .replace(/\b(free[- ]range|organic|british|quality|sustainably sourced|ripe|large|medium|small|boneless|skinless|skin[- ]on|good)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
 
   const dried = cleaned.match(/^(ground|dried)\s+(.+)$/) ?? cleaned.match(/^(.+?)\s+(powder)$/)
   if (dried) {

@@ -5,30 +5,41 @@
 
 // Common ingredient aliases and variations
 const INGREDIENT_ALIASES: Record<string, string[]> = {
-  "chicken breast": ["chicken breasts", "boneless chicken breast", "boneless skinless chicken breast", "chicken breast fillet", "chicken breast fillets"],
+  "chicken breast": ["chicken breasts", "boneless chicken breast", "boneless skinless chicken breast", "chicken breast fillet", "chicken breast fillets", "skinless chicken breast", "skinless chicken breasts", "diced chicken breast"],
   "chicken thigh": ["chicken thighs", "boneless chicken thigh", "boneless skinless chicken thigh"],
-  "ground beef": ["beef mince", "minced beef", "ground beef mince"],
+  "ground beef": ["beef mince", "minced beef", "ground beef mince", "lean beef mince", "lean minced beef"],
   "ground turkey": ["turkey mince", "minced turkey"],
   "ground pork": ["pork mince", "minced pork"],
   "tomato": ["tomatoes", "fresh tomato", "fresh tomatoes"],
-  "onion": ["onions", "yellow onion", "yellow onions", "brown onion", "brown onions"],
+  "onion": ["onions", "yellow onion", "yellow onions", "brown onion", "brown onions", "white onion", "white onions"],
   "red onion": ["red onions"],
   "garlic": ["garlic cloves", "fresh garlic", "garlic clove"],
-  "bell pepper": ["bell peppers", "capsicum", "sweet pepper", "sweet peppers"],
+  "bell pepper": ["bell peppers", "peppers", "mixed peppers", "capsicum", "sweet pepper", "sweet peppers"],
   "red bell pepper": ["red pepper", "red capsicum", "red bell peppers"],
   "green bell pepper": ["green pepper", "green capsicum", "green bell peppers"],
   "olive oil": ["extra virgin olive oil", "evoo"],
   "vegetable oil": ["veg oil", "cooking oil"],
   "butter": ["unsalted butter", "salted butter"],
   "milk": ["whole milk", "full fat milk", "semi skimmed milk", "2% milk"],
-  "cheese": ["cheddar", "cheddar cheese", "shredded cheese"],
-  "parmesan": ["parmesan cheese", "parmigiano", "parmigiano reggiano", "grated parmesan"],
+  "cheese": ["cheddar", "cheddar cheese", "shredded cheese", "mature cheddar", "mature cheddar cheese", "strong cheddar", "strong cheddar cheese", "grated cheddar"],
+  "parmesan": ["parmesan cheese", "parmigiano", "parmigiano reggiano", "grated parmesan", "hard italian style cheese", "hard italian cheese", "grated hard italian style cheese", "grated hard italian cheese"],
   "mozzarella": ["mozzarella cheese", "fresh mozzarella", "shredded mozzarella"],
   "cream cheese": ["philadelphia", "philly cheese"],
   "sour cream": ["soured cream"],
+  "creme fraiche": ["low-fat creme fraiche", "half fat creme fraiche"],
+  "greek yogurt": ["greek yoghurt", "nonfat greek yogurt", "0% greek yoghurt", "fat free greek yoghurt"],
+  "natural yogurt": ["natural yoghurt", "plain yogurt", "plain yoghurt", "yoghurt", "yogurt"],
+  "spring onion": ["spring onions", "green onion", "green onions", "scallion", "scallions"],
+  "red chilli": ["red chillies", "red chili", "red chilies", "fresh red chilli", "fresh red chillies"],
+  "green chilli": ["green chillies", "green chili", "green chilies"],
+  "chilli": ["chillies", "fresh chilli", "fresh chillies", "chili", "chilies"],
+  "new potatoes": ["new potato", "baby new potatoes", "baby potatoes"],
+  "turmeric": ["ground turmeric", "turmeric powder"],
+  "chicken stock": ["organic chicken stock", "chicken broth", "chicken bouillon"],
+  "beef stock": ["organic beef stock", "beef broth", "beef bouillon"],
   "heavy cream": ["double cream", "heavy whipping cream", "whipping cream"],
   "pasta": ["dried pasta", "spaghetti", "penne", "fusilli", "rigatoni"],
-  "rice": ["white rice", "long grain rice", "basmati rice", "jasmine rice"],
+  "rice": ["white rice", "long grain rice", "long-grain rice", "white long grain rice", "easy cook rice", "basmati rice", "jasmine rice"],
   "potato": ["potatoes", "white potato", "white potatoes"],
   "sweet potato": ["sweet potatoes", "yam", "yams"],
   "carrot": ["carrots"],
@@ -47,19 +58,17 @@ const INGREDIENT_ALIASES: Record<string, string[]> = {
   "sugar": ["white sugar", "granulated sugar", "caster sugar"],
   "brown sugar": ["light brown sugar", "dark brown sugar"],
   "salt": ["sea salt", "table salt", "kosher salt"],
-  "black pepper": ["pepper", "ground black pepper", "cracked black pepper"],
+  "black pepper": ["pepper", "ground black pepper", "cracked black pepper", "freshly cracked black pepper", "freshly ground black pepper", "black pepper powder"],
   "soy sauce": ["soya sauce", "light soy sauce", "dark soy sauce"],
   "worcestershire sauce": ["worcestershire", "lea & perrins"],
   "stock": ["broth", "bouillon"],
-  "chicken stock": ["chicken broth", "chicken bouillon"],
-  "beef stock": ["beef broth", "beef bouillon"],
-  "vegetable stock": ["vegetable broth", "veggie stock", "veggie broth"],
-  "tomato paste": ["tomato puree", "tomato concentrate"],
+      "vegetable stock": ["vegetable broth", "veggie stock", "veggie broth"],
+  "tomato paste": ["tomato puree", "tomato concentrate", "double concentrated tomato puree"],
   "canned tomatoes": ["tinned tomatoes", "chopped tomatoes", "diced tomatoes", "crushed tomatoes"],
   "lemon": ["lemons", "fresh lemon"],
   "lime": ["limes", "fresh lime"],
-  "ginger": ["fresh ginger", "ginger root"],
-  "cilantro": ["coriander", "fresh cilantro", "fresh coriander"],
+  "ginger": ["fresh ginger", "ginger root", "root ginger", "fresh root ginger"],
+  "cilantro": ["coriander", "fresh cilantro", "fresh coriander", "coriander leaves", "coriander sprigs", "chopped coriander"],
   "parsley": ["fresh parsley", "flat leaf parsley", "italian parsley"],
   "basil": ["fresh basil", "sweet basil"],
   "thyme": ["fresh thyme", "dried thyme"],
@@ -84,7 +93,12 @@ for (const [canonical, aliases] of Object.entries(INGREDIENT_ALIASES)) {
  * Normalize an ingredient name to its canonical form
  */
 export function normalizeIngredient(ingredient: string): string {
-  const lower = ingredient.toLowerCase().trim()
+  // "crème fraîche" → "creme fraiche", "purée" → "puree"
+  const lower = ingredient
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
 
   // Check alias map FIRST so "canned tomatoes" → "canned tomatoes" (its own canonical),
   // not "tomatoes" → "tomato" (which would false-match fresh "tomato").
