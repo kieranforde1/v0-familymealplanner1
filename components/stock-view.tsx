@@ -125,12 +125,14 @@ export function StockView() {
   )
   const byStorage = useMemo(() => {
     const groups = new Map<string, StockItem[]>()
+    const soon = new Set(useSoon.map((s) => s.id))
     for (const s of stock) {
+      if (soon.has(s.id)) continue
       const key = s.frozen ? "freezer" : s.storage
       groups.set(key, [...(groups.get(key) ?? []), s])
     }
     return STORAGE_ORDER.filter((k) => groups.has(k)).map((k) => [k, groups.get(k)!] as const)
-  }, [stock])
+  }, [stock, useSoon])
 
   if (loading) {
     return (
@@ -180,7 +182,7 @@ export function StockView() {
           </div>
         </div>
         <div className="flex gap-1 shrink-0">
-          {!item.frozen && item.storage === "fridge" && (
+          {!item.frozen && item.storage === "fridge" && (daysLeft(item.use_by) ?? 0) >= 0 && (
             <Button size="icon" variant="ghost" className="h-8 w-8" title="Froze it" onClick={() => update(item, { frozen: true })}>
               <Snowflake className="h-4 w-4" />
             </Button>

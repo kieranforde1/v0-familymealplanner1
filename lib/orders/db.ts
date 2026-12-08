@@ -211,7 +211,16 @@ export async function refreshProfiles(limit = 80): Promise<number> {
   if (profiles.length) {
     const { error: upError } = await supabaseAdmin
       .from("product_profiles")
-      .upsert(profiles.map((p) => ({ ...p, source: "claude", updated_at: new Date().toISOString() })), { ignoreDuplicates: true })
+      .upsert(
+        // Same naming as recipe ingredients, so stock and recipes match ("beef mince" → "ground beef")
+        profiles.map((p) => ({
+          ...p,
+          ingredient_key: p.ingredient_key ? ingredientKey(p.ingredient_key) || null : null,
+          source: "claude",
+          updated_at: new Date().toISOString(),
+        })),
+        { ignoreDuplicates: true },
+      )
     if (upError) throw upError
   }
   return profiles.length
@@ -227,7 +236,8 @@ export async function syncStock(today = ukDate(new Date().toISOString())): Promi
   const { data: orders, error } = await supabaseAdmin
     .from("ocado_orders")
     .select("id, delivery_date, ocado_order_lines ( product_name, quantity ), ocado_order_returns ( product_name, quantity )")
-    .eq("status", "delivered")
+    // Orders with no delivery email yet still count once their day has passed
+    .in("status", ["delivered", "ordered"])
     .gte("delivery_date", since)
     .lte("delivery_date", today)
     .order("delivery_date", { ascending: true })
@@ -264,7 +274,7 @@ export async function syncStock(today = ukDate(new Date().toISOString())): Promi
       rows.push({
         order_id: order.id,
         product_name: name,
-        ingredient_key: profile.ingredient_key,
+        ingredient_key: profile.ingredient_key ? ingredientKey(profile.ingredient_key) || null : null,
         quantity: q,
         arrived_on: order.delivery_date,
         use_by: profile.life_days ? addDays(order.delivery_date, profile.life_days) : null,
@@ -303,5 +313,15 @@ export async function syncStock(today = ukDate(new Date().toISOString())): Promi
       .in("id", replaced)
     if (rError) throw rError
   }
+  // Fresh food a week past its use-by (not frozen, not touched by hand) has almost certainly gone
+  const stale = addDays(today, -7)
+  const { error: tError } = await supabaseAdmin
+    .from("stock_items")
+    .update({ status: "used", finished_at: new Date().toISOString() })
+    .eq("status", "in_stock")
+    .eq("frozen", false)
+    .eq("edited", false)
+    .lt("use_by", stale)
+  if (tError) throw tError
   return rows.length
 }

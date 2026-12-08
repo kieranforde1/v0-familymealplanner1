@@ -28,7 +28,18 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       }
       update.times = body.times
     }
-    if ("cooked" in body) update.cooked_at = body.cooked ? new Date().toISOString() : null
+    // Only take ingredients out of stock the first time it's marked cooked
+    let newlyCooked = false
+    if ("cooked" in body) {
+      const { data: current } = await supabaseAdmin
+        .from("shopping_list_recipes")
+        .select("cooked_at")
+        .eq("shopping_list_id", listId)
+        .eq("recipe_id", recipeId)
+        .maybeSingle()
+      newlyCooked = body.cooked === true && !current?.cooked_at
+      update.cooked_at = body.cooked ? current?.cooked_at ?? new Date().toISOString() : null
+    }
     if (Object.keys(update).length === 0) return NextResponse.json({ error: "Nothing to update" }, { status: 400 })
 
     const { error: updateError } = await supabaseAdmin
@@ -41,7 +52,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
     // Cooked: take what the recipe used out of stock
     let usedFromStock: string[] = []
-    if (body.cooked === true) {
+    if (newlyCooked) {
       const [{ data: recipe }, { data: link }] = await Promise.all([
         supabaseAdmin.from("recipes").select("name, servings, ingredients ( item, amount, category )").eq("id", recipeId).single(),
         supabaseAdmin

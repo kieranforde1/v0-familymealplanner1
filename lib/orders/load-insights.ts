@@ -14,8 +14,10 @@ export async function loadInsights(): Promise<Insights> {
       .select(
         "delivery_date, total_pence, final_total_pence, ocado_order_lines ( product_name, quantity, price_pence ), ocado_order_returns ( product_name, quantity, unit_price_pence )",
       )
-      .eq("status", "delivered")
-      .gte("delivery_date", since),
+      // Orders with no delivery email still count once their day has passed
+      .in("status", ["delivered", "ordered"])
+      .gte("delivery_date", since)
+      .lte("delivery_date", today),
     supabaseAdmin.from("product_profiles").select("product_name, ingredient_key, category, pack_qty, pack_unit, brand, own_label"),
     supabaseAdmin.from("stock_items").select("product_name, quantity").eq("status", "binned").gte("finished_at", twelveWeeks),
   ])

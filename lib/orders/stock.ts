@@ -1,7 +1,7 @@
 // Stock in the house: listing it, and taking off what a cooked recipe used. Server only.
 
 import { supabaseAdmin } from "@/lib/supabase/server"
-import { aggregateNeeds, type PantryStock } from "@/lib/shopping/aggregate"
+import { aggregateNeeds, ingredientKey, type PantryStock } from "@/lib/shopping/aggregate"
 import { convertQuantity } from "@/lib/utils/quantity"
 import { ukDate } from "./parse-email"
 
@@ -88,7 +88,7 @@ export async function useStockForRecipe(
   const changed: string[] = []
   const now = new Date().toISOString()
   for (const need of needs) {
-    const items = stock.filter((s) => s.ingredient_key === need.key && s.quantity > 0)
+    const items = stock.filter((s) => s.ingredient_key && ingredientKey(s.ingredient_key) === need.key && s.quantity > 0)
     if (items.length === 0) continue
     // Unknown amounts: a fresh item is usually used up by the recipe, a cupboard one isn't
     let remaining: number | null = need.quantity ? need.quantity.qty : null

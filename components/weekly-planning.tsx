@@ -483,8 +483,9 @@ export function WeeklyPlanning() {
     const byKey = new Map<string, StockItem>()
     for (const s of stock) {
       if (!s.ingredient_key || !s.use_by || s.frozen) continue
-      const prev = byKey.get(s.ingredient_key)
-      if (!prev || s.use_by < prev.use_by!) byKey.set(s.ingredient_key, s)
+      const key = ingredientKey(s.ingredient_key)
+      const prev = byKey.get(key)
+      if (!prev || s.use_by < prev.use_by!) byKey.set(key, s)
     }
     return (recipe: Recipe) => {
       const found = recipe.ingredients
