@@ -30,6 +30,8 @@ export interface Insights {
   returns: { count: number; pence: number; often: { name: string; times: number }[] }
   regulars: { name: string; share: number; quantity: number; pence: number }[]
   waste: { count: number; pence: number }
+  // Share of food spend that was for the meal plan (set by loadInsights)
+  plan?: PlanSpend | null
 }
 
 const DAY = 86400000
@@ -232,5 +234,57 @@ export function buildInsights(
     returns: { count: returnCount, pence: returnPence, often },
     regulars,
     waste: { count: binned.length, pence: wastePence },
+  }
+}
+
+// Not food, so left out of the meal-plan share
+const NOT_FOOD = new Set(["household", "toiletries & health"])
+
+export interface PlanSpend {
+  // Orders that had a meal plan to compare against
+  orders: number
+  foodPence: number
+  planPence: number
+  share: number
+  // Where the rest went, biggest first
+  otherCategories: { category: string; pence: number }[]
+}
+
+/**
+ * How much of the food in each order was for the week's meal plan. `planned` gives, per
+ * delivery date, the ingredient keys of the recipes planned for that week (orders with
+ * no plan are left out). Ingredient keys must already be normalised.
+ */
+export function planSpend(
+  orders: InsightOrder[],
+  profiles: Map<string, InsightProfile>,
+  planned: Map<string, Set<string>>,
+): PlanSpend | null {
+  let count = 0
+  let food = 0
+  let plan = 0
+  const other = new Map<string, number>()
+  for (const order of orders) {
+    const keys = planned.get(order.delivery_date)
+    if (!keys || keys.size === 0) continue
+    count++
+    for (const line of netLines(order)) {
+      const profile = profiles.get(line.product_name)
+      const category = profile?.category ?? "other"
+      if (NOT_FOOD.has(category)) continue
+      food += line.price_pence
+      if (profile?.ingredient_key && keys.has(profile.ingredient_key)) plan += line.price_pence
+      else other.set(category, (other.get(category) ?? 0) + line.price_pence)
+    }
+  }
+  if (count === 0 || food === 0) return null
+  return {
+    orders: count,
+    foodPence: food,
+    planPence: plan,
+    share: plan / food,
+    otherCategories: Array.from(other, ([category, pence]) => ({ category, pence }))
+      .sort((a, b) => b.pence - a.pence)
+      .slice(0, 4),
   }
 }

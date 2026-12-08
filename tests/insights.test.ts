@@ -72,3 +72,30 @@ describe("buildInsights", () => {
     expect(insights.waste).toEqual({ count: 1, pence: 100 })
   })
 })
+
+describe("planSpend", () => {
+  it("splits food spend into the meal plan and the rest, leaving out non-food and orders with no plan", async () => {
+    const { planSpend } = await import("@/lib/orders/insights")
+    const profile = (name: string, category: string, ingredient_key: string | null) =>
+      [name, { product_name: name, ingredient_key, category, pack_qty: null, pack_unit: null, brand: null, own_label: false }] as const
+    const profiles = new Map([
+      profile("Chicken", "meat & fish", "chicken breast"),
+      profile("Crisps", "snacks & treats", null),
+      profile("Bin bags", "household", null),
+    ])
+    const order = (date: string) => ({
+      delivery_date: date,
+      total_pence: null,
+      final_total_pence: null,
+      lines: [
+        { product_name: "Chicken", quantity: 1, price_pence: 600 },
+        { product_name: "Crisps", quantity: 2, price_pence: 400 },
+        { product_name: "Bin bags", quantity: 1, price_pence: 300 },
+      ],
+      returns: [{ product_name: "Crisps", quantity: 1, unit_price_pence: 200 }],
+    })
+    const out = planSpend([order("2026-11-01"), order("2026-11-08")], profiles, new Map([["2026-11-01", new Set(["chicken breast"])]]))
+    expect(out).toEqual({ orders: 1, foodPence: 800, planPence: 600, share: 0.75, otherCategories: [{ category: "snacks & treats", pence: 200 }] })
+    expect(planSpend([order("2026-11-08")], profiles, new Map())).toBeNull()
+  })
+})

@@ -153,6 +153,31 @@ export function SpendingInsights() {
         <Stat label="Binned" value={pounds(data.waste.pence)} note={`${data.waste.count} items, 12 weeks`} />
       </div>
 
+      {data.plan && (
+        <Card>
+          <CardContent className="py-4 flex flex-col gap-2 text-sm">
+            <p>
+              <span className="text-2xl font-semibold mr-2">{Math.round(data.plan.share * 100)}%</span>
+              of food spend went on the meal plan
+              <span className="text-muted-foreground">
+                {" "}
+                ({pounds(data.plan.planPence)} of {pounds(data.plan.foodPence)}, last {data.plan.orders} order
+                {data.plan.orders === 1 ? "" : "s"} with a plan)
+              </span>
+            </p>
+            <div className="flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+              <div className="bg-primary" style={{ width: `${Math.round(data.plan.share * 100)}%` }} />
+            </div>
+            {data.plan.otherCategories.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                The rest:{" "}
+                {data.plan.otherCategories.map((c) => `${c.category} ${pounds(c.pence)}`).join(" · ")}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base">Spend per week</CardTitle>
@@ -208,7 +233,7 @@ export function SpendingInsights() {
         </Card>
       )}
 
-      <div className="grid sm:grid-cols-2 gap-6">
+      <div className="grid sm:grid-cols-2 gap-6 [&>*]:min-w-0">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Most spent on</CardTitle>
@@ -217,7 +242,7 @@ export function SpendingInsights() {
           <CardContent className="flex flex-col gap-1.5 text-sm">
             {data.topProducts.map((p) => (
               <div key={p.name} className="flex justify-between gap-3">
-                <span className="truncate">{p.name}</span>
+                <span className="truncate min-w-0">{p.name}</span>
                 <span className="tabular-nums whitespace-nowrap">{formatPence(p.pence)}</span>
               </div>
             ))}
@@ -233,7 +258,7 @@ export function SpendingInsights() {
             {data.priceChanges.length === 0 && <p className="text-muted-foreground">Nothing has moved much.</p>}
             {data.priceChanges.map((p) => (
               <div key={p.name} className="flex justify-between gap-3">
-                <span className="truncate">{p.name}</span>
+                <span className="truncate min-w-0">{p.name}</span>
                 <span className="tabular-nums whitespace-nowrap">
                   {formatPence(p.fromPence)} → {formatPence(p.toPence)} ({p.change > 0 ? "+" : ""}
                   {Math.round(p.change * 100)}%)
