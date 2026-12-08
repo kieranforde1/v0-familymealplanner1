@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import type { Recipe } from "@/lib/types"
 import { getRecipePantryMatch } from "@/lib/utils/ingredient-matcher"
+import { MEAL_SLOTS, MEAL_SLOT_LABEL } from "@/lib/meals"
 
 const ImportRecipeDialog = dynamic(
   () => import("@/components/import-recipe-dialog").then((m) => m.ImportRecipeDialog),
@@ -57,6 +58,7 @@ export function RecipeLibrary() {
   const [dietaryFilter, setDietaryFilter] = useState<string>("all")
   const [ingredientCountFilter, setIngredientCountFilter] = useState<string>("all")
   const [ratingFilter, setRatingFilter] = useState<string>("all")
+  const [mealFilter, setMealFilter] = useState<string>("all")
   const [popularityFilter, setPopularityFilter] = useState<string>("all")
   const [pantryFilter, setPantryFilter] = useState<string>("all")
 
@@ -145,7 +147,9 @@ export function RecipeLibrary() {
       (pantryFilter === "partial" && pantryMatch.percentage >= 50) ||
       (pantryFilter === "few" && pantryMatch.percentage < 50)
 
-    return matchesSearch && matchesCookingTime && matchesProtein && matchesDietary && matchesIngredientCount && matchesRating && matchesPopularity && matchesPantry
+    const matchesMeal = mealFilter === "all" || (recipe.meal_types?.length ? recipe.meal_types : ["dinner"]).includes(mealFilter)
+
+    return matchesSearch && matchesCookingTime && matchesProtein && matchesDietary && matchesIngredientCount && matchesRating && matchesPopularity && matchesPantry && matchesMeal
   }).map(({ recipe, pantryMatch }) => ({ recipe, pantryMatch }))
 
   if (loading) return <LoadingSpinner />
@@ -207,7 +211,23 @@ export function RecipeLibrary() {
           />
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-3 sm:gap-4">
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Meal</label>
+            <select
+              value={mealFilter}
+              onChange={(e) => setMealFilter(e.target.value)}
+              className="w-full p-2 text-sm border rounded-md bg-background"
+            >
+              <option value="all">All meals</option>
+              {MEAL_SLOTS.map((slot) => (
+                <option key={slot} value={slot}>
+                  {MEAL_SLOT_LABEL[slot]}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1 block">Cooking Time</label>
             <select
@@ -322,6 +342,7 @@ export function RecipeLibrary() {
             ratingFilter !== "all" ||
             popularityFilter !== "all" ||
             pantryFilter !== "all" ||
+            mealFilter !== "all" ||
             searchQuery !== "") && (
             <Button
               variant="outline"
@@ -335,6 +356,7 @@ export function RecipeLibrary() {
                 setRatingFilter("all")
                 setPopularityFilter("all")
                 setPantryFilter("all")
+                setMealFilter("all")
               }}
               className="text-xs h-8"
             >

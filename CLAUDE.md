@@ -13,7 +13,7 @@
 - `ANTHROPIC_API_KEY` (for AI recipe features)
 - `APP_PASSPHRASE` and `SESSION_SECRET` (the login gate, see `proxy.ts` and `lib/session.ts`)
 - `CRON_SECRET` (the keep-alive job)
-- `OCADO_EXTENSION_TOKEN` (optional: lets the Ocado browser extension call `/api/ocado/*`; see `extensions/ocado-basket/README.md`)
+- `OCADO_EXTENSION_TOKEN` (optional: lets the Ocado browser extension and the Gmail Apps Script call `/api/ocado/*`; see `extensions/ocado-basket/README.md` and `integrations/gmail-ocado/README.md`)
 
 ## Database
 All API routes use the service role key via `supabaseAdmin` in `lib/supabase/server.ts`. This bypasses RLS.
@@ -31,6 +31,7 @@ Migration scripts live in `scripts/`. Run them manually in the Supabase SQL edit
 - `009_ocado_basket.sql`
 - `010_portions_pantry_qty_cart.sql`
 - `011_basket_bought.sql`
+- `012_orders_stock_meals.sql`
 
 ### Types
 `lib/supabase/database.types.ts` is generated from the schema and types `supabaseAdmin`. Regenerate it after a migration (Supabase MCP `generate_typescript_types`, or `supabase gen types typescript`). Builds type-check (`ignoreBuildErrors` is off), so a missing column shows up as a build error.
@@ -62,6 +63,15 @@ The shopping list's **Ocado basket** button (`components/ocado-basket.tsx`) work
 - Recipe cost per portion (`lib/ocado/recipe-cost.ts`, `/api/ocado/recipe-costs`) shows on recipe cards, pro rata from saved prices.
 - Weekly planning suggests recipes that use up pantry leftovers.
 - Tests: `pnpm test` (vitest, `tests/`).
+
+## Orders, stock and spending (from Ocado emails)
+- `integrations/gmail-ocado/Code.gs` is a Google Apps Script the user runs in their own Gmail. It posts Ocado order emails to `POST /api/ocado/emails` and calls `POST /api/ocado/orders/refresh`.
+- `lib/orders/parse-email.ts` reads confirmations, order changes, the delivery-day email ("Your upcoming Ocado delivery": what was picked, after offers, with substitutes) and receipts (doorstep returns). Fallback when it can't: `extract-with-claude.ts`. Email bodies are never stored; `ocado_emails` only records which were applied.
+- Orders (`ocado_orders`) are matched by confirmation reference (survives a slot move), then order number, then delivery date. The latest confirmation wins until the delivery-day email arrives; that one wins over confirmations.
+- `product_profiles`: what each product name is (ingredient key, spending category, storage, life in days, pack size, brand), from Claude once per name (`profile-products.ts`), editable later.
+- `stock_items` are built from deliveries in the last 21 days (`syncStock`), with use-by = delivery date + life days. Hand-edited items are left alone; a newer delivery of the same product marks the older one `replaced`. Marking a planned recipe **Cooked** takes what it used out of stock (`useStockForRecipe`). The basket counts stock as well as the pantry.
+- Spending page: `lib/orders/insights.ts` (pure, tested) for weekly spend, categories, price changes, own-label swaps, returns, regulars and waste; `/api/ocado/insights/summary` asks Claude for a short write-up.
+- Meal slots: `recipes.meal_types`, and per planned recipe `meal_slot`, `times` (e.g. the same lunch 5 times) and `cooked_at`. Shopping amounts use `plannedPortions` in `lib/meals.ts`.
 
 ## Key Conventions
 - **Units**: Ingredient amounts are converted to metric (g/ml) at parse time in `lib/utils/recipe-parser.ts`. The cooking view also does display-time conversion via `lib/utils/unit-conversion.ts` for any older recipes stored in imperial.

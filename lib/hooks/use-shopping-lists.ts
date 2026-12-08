@@ -4,6 +4,7 @@ import { useCallback } from "react"
 import { useRecipes } from "@/lib/hooks/use-recipes"
 import type { Recipe } from "@/lib/types"
 import useSWR from "swr"
+import { defaultSlot, type MealSlot } from "@/lib/meals"
 
 const REVALIDATE_INTERVAL = 60 * 60 * 1000 // 1 hour in milliseconds
 
@@ -12,6 +13,10 @@ export interface RecipeWithUseBy {
   useByDate?: string
   // Portions wanted this week; undefined = the recipe's own servings
   portions?: number
+  // Which meal it's for, and how many times it's eaten this week
+  mealSlot: MealSlot
+  times: number
+  cookedAt?: string
 }
 
 export interface ShoppingList {
@@ -39,13 +44,23 @@ async function fetchShoppingLists(recipes: Recipe[]): Promise<ShoppingList[]> {
     inCart: list.in_cart ?? [],
     created_at: list.created_at,
     recipes: (list.shopping_list_recipes || [])
-      .map((slr: { recipe_id: string; use_by_date: string | null; portions: number | null }) => {
+      .map((slr: {
+        recipe_id: string
+        use_by_date: string | null
+        portions: number | null
+        meal_slot?: string
+        times?: number
+        cooked_at?: string | null
+      }) => {
         const recipe = recipes.find((r) => r.id === slr.recipe_id)
         if (!recipe) return null
         return {
           recipe,
           useByDate: slr.use_by_date || undefined,
           portions: slr.portions ?? undefined,
+          mealSlot: (slr.meal_slot as MealSlot) ?? "dinner",
+          times: slr.times ?? 1,
+          cookedAt: slr.cooked_at ?? undefined,
         }
       })
       .filter((r: RecipeWithUseBy | null): r is RecipeWithUseBy => r !== null),
@@ -161,7 +176,7 @@ export function useShoppingLists() {
             list.id === listId
               ? {
                   ...list,
-                  recipes: [...list.recipes, { recipe, useByDate }],
+                  recipes: [...list.recipes, { recipe, useByDate, mealSlot: defaultSlot(recipe), times: 1 }],
                 }
               : list,
           ),
@@ -322,6 +337,53 @@ export function useShoppingLists() {
     }
   }, [mutate])
 
+  /** Meal slot, times this week, or cooked. Returns the stock items a cooked recipe used. */
+  const updatePlannedRecipe = useCallback(
+    async (
+      listId: string,
+      recipeId: string,
+      change: { mealSlot?: MealSlot; times?: number; cooked?: boolean },
+    ): Promise<string[]> => {
+      mutate(
+        shoppingLists.map((list) =>
+          list.id === listId
+            ? {
+                ...list,
+                recipes: list.recipes.map((r) =>
+                  r.recipe.id === recipeId
+                    ? {
+                        ...r,
+                        ...(change.mealSlot ? { mealSlot: change.mealSlot } : {}),
+                        ...(change.times ? { times: change.times } : {}),
+                        ...(change.cooked !== undefined
+                          ? { cookedAt: change.cooked ? new Date().toISOString() : undefined }
+                          : {}),
+                      }
+                    : r,
+                ),
+              }
+            : list,
+        ),
+        false,
+      )
+      const body: Record<string, unknown> = {}
+      if (change.mealSlot) body.meal_slot = change.mealSlot
+      if (change.times) body.times = change.times
+      if (change.cooked !== undefined) body.cooked = change.cooked
+      const response = await fetch(`/api/shopping-lists/${listId}/recipes/${recipeId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+      if (!response.ok) {
+        mutate()
+        throw new Error("Failed to update the planned recipe")
+      }
+      return (await response.json()).usedFromStock ?? []
+    },
+    [shoppingLists, mutate],
+  )
+
   const updateRecipePortions = useCallback(
     async (listId: string, recipeId: string, portions: number | null) => {
       mutate(
@@ -371,6 +433,7 @@ export function useShoppingLists() {
     shoppingLists,
     loading: isLoading,
     updateRecipePortions,
+    updatePlannedRecipe,
     setInCart,
     createShoppingList,
     renameShoppingList,

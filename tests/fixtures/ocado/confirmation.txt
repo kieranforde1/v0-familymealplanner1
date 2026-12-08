@@ -1,0 +1,20 @@
+| Dear Customer, |
+| Thank you for shopping with Ocado. |
+| Order details |
+| Delivery address: 1 Test Street, Testtown, AB1 2CD, United Kingdom Delivery time: Between 9:00am and 10:00am Delivery date: 26 September 2026 Order reference: 1000000000001 Sub total (estimated): £30.00 Picking, packing and delivery: £0.00 Small order charge: £0.00 Total (estimated): £30.00 |
+| Please make sure your nominated bank account MasterCard 0000 has at least £30.00 in it by order cut-off. |
+| Products you’ve ordered |
+
+| |
+| Product | Qty | Price to pay (£) |
+|---|---|---|
+| Calpol SixPlus Sugar Free Oral Suspension Strawberry 6+ Years | 1 | £ 3.45 |
+| Ella's Kitchen Tomato & Basil Melty Sticks Baby Snack 7+ Months | 7 | £ 8.45 |
+| M&S Smooth Orange Juice | 1 | £ 3.30 |
+| M&S Smooth Orange Juice | 2 | £ 5.00 |
+| Ocado 1 Beef Rump Steak | 2 | £ 8.80 |
+| Ocado Hot Cross Buns | 1 | £ 1.00 |
+
+| |
+| Editing your order |
+| You can edit this order until 6:15pm, 25 September 2026 |

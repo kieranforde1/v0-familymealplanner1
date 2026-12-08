@@ -1,3 +1,4 @@
+import { cleanMealTypes } from "@/lib/meals"
 import type { TablesInsert } from "@/lib/supabase/database.types"
 import { supabaseAdmin } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
@@ -39,10 +40,12 @@ export async function POST(req: Request) {
   try {
     const body = await req.json()
     const { name, cooking_time, servings, calories_per_portion, image, ingredients, instructions } = body
+    const meal_types = cleanMealTypes(body.meal_types)
 
     // Insert recipe
     const recipeRow: TablesInsert<"recipes"> = { name, cooking_time, servings: servings ?? 4, image }
     if (calories_per_portion !== undefined) recipeRow.calories_per_portion = calories_per_portion
+    if (meal_types) recipeRow.meal_types = meal_types
 
     const { data: newRecipe, error: recipeError } = await supabaseAdmin
       .from("recipes")

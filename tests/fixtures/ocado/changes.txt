@@ -1,0 +1,15 @@
+| Dear Customer, |
+| You’ve made some changes to your order for Tuesday 29 September 2026 due for delivery between 9:00am and 10:00am. |
+| Here’s a summary of your changes: |
+| Added items |
+| Cupboard |
+| 1 x Brancott Estate Classic Sauvignon Blanc |
+| Updated order details |
+| Delivery address: 1 Test Street, Testtown, AB1 2CD, United Kingdom Delivery time: Between 9:00am and 10:00am Delivery date: 29 September 2026 Order reference: 1000000000001 Sub total (estimated): £12.90 Picking, packing and delivery: £0.00 Small order charge: £0.00 Total (estimated): £12.90 |
+| Products you’ve ordered |
+
+| |
+| Product | Qty | Price |
+|---|---|---|
+| Brancott Estate Classic Sauvignon Blanc | 1 | £ 8.00 |
+| Ocado British Chicken Breast Fillets | 1 | £ 4.90 |

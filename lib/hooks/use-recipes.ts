@@ -92,6 +92,7 @@ export function useRecipes() {
       name: string
       cooking_time: number
       servings?: number
+      meal_types?: string[]
       image: string
       ingredients: { item: string; amount: string; category: string }[]
       instructions: string[]

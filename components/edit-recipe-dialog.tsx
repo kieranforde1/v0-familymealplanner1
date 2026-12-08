@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Trash2, GripVertical } from "@/components/icons"
 import type { Recipe } from "@/lib/types"
 import { suggestEmojiForRecipe } from "@/lib/utils/emoji-suggestions"
+import { MEAL_SLOTS, MEAL_SLOT_LABEL } from "@/lib/meals"
 
 interface EditRecipeDialogProps {
   recipe: Recipe
@@ -27,6 +28,7 @@ interface EditRecipeDialogProps {
     recipeData: {
       name: string
       cooking_time: number
+      meal_types?: string[]
       image: string
       ingredients: { item: string; amount: string; category: string }[]
       instructions: string[]
@@ -50,6 +52,7 @@ export function EditRecipeDialog({
 
   const [name, setName] = useState(recipe.name)
   const [cookingTime, setCookingTime] = useState(recipe.cooking_time.toString())
+  const [mealTypes, setMealTypes] = useState<string[]>(recipe.meal_types?.length ? recipe.meal_types : ["dinner"])
   const [image, setImage] = useState(recipe.image)
   const [ingredients, setIngredients] = useState(
     recipe.ingredients.map((ing) => ({
@@ -65,6 +68,7 @@ export function EditRecipeDialog({
   useEffect(() => {
     setName(recipe.name)
     setCookingTime(recipe.cooking_time.toString())
+    setMealTypes(recipe.meal_types?.length ? recipe.meal_types : ["dinner"])
     setImage(recipe.image)
     setIngredients(
       recipe.ingredients.map((ing) => ({
@@ -129,13 +133,15 @@ export function EditRecipeDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || ingredients.length === 0 || instructions.length === 0) return
+    // Simple meals (a sandwich, yoghurt and fruit) can have ingredients and no method
+    if (!name.trim() || ingredients.length === 0) return
 
     setLoading(true)
     try {
       await onUpdateRecipe(recipe.id, {
         name: name.trim(),
         cooking_time: Number.parseInt(cookingTime) || 30,
+        meal_types: mealTypes.length ? mealTypes : ["dinner"],
         image,
         ingredients: ingredients.filter((ing) => ing.item.trim()),
         instructions: instructions.filter((inst) => inst.trim()),
@@ -189,6 +195,27 @@ export function EditRecipeDialog({
                 min="1"
                 required
               />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Good for</Label>
+            <div className="flex flex-wrap gap-2">
+              {MEAL_SLOTS.map((slot) => {
+                const on = mealTypes.includes(slot)
+                return (
+                  <Button
+                    key={slot}
+                    type="button"
+                    size="sm"
+                    variant={on ? "default" : "outline"}
+                    className="h-7 text-xs"
+                    onClick={() => setMealTypes(on ? mealTypes.filter((t) => t !== slot) : [...mealTypes, slot])}
+                  >
+                    {MEAL_SLOT_LABEL[slot]}
+                  </Button>
+                )
+              })}
             </div>
           </div>
 
