@@ -24,6 +24,7 @@ import { formatQuantity } from "@/lib/utils/quantity"
 
 // Loaded on demand, like the dialogs in recipe-library.tsx
 const OcadoBasket = dynamic(() => import("@/components/ocado-basket").then((m) => m.OcadoBasket), { ssr: false })
+const QuickList = dynamic(() => import("@/components/quick-list").then((m) => m.QuickList), { ssr: false })
 
 export function ShoppingList() {
   const { shoppingLists, loading: shoppingListsLoading, setInCart } = useShoppingLists()
@@ -45,6 +46,7 @@ export function ShoppingList() {
   const [isRecipeSidebarOpen, setIsRecipeSidebarOpen] = useState(false)
   const [editingRecipeFromSidebar, setEditingRecipeFromSidebar] = useState<Recipe | null>(null)
   const [isOcadoOpen, setIsOcadoOpen] = useState(false)
+  const [isQuickListOpen, setIsQuickListOpen] = useState(false)
 
   useEffect(() => {
     if (!selectedGroupId && shoppingLists.length > 0) {
@@ -255,20 +257,26 @@ export function ShoppingList() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <h2 className="text-2xl sm:text-3xl font-serif font-bold tracking-tight">Shopping List</h2>
-        {getTotalItems() > 0 && (
-          <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <Button variant="outline" onClick={() => setIsQuickListOpen(true)} title="Paste a shopping note, or check your Ocado basket">
+            <span className="mr-2">📝</span>
+            Paste a list
+          </Button>
+          {getTotalItems() > 0 && (
             <Button variant="outline" onClick={() => setIsOcadoOpen(true)}>
               <span className="mr-2">🛍️</span>
               Ocado basket
             </Button>
+          )}
+          {getTotalItems() > 0 && (
             <Button onClick={handleCopyShoppingList}>
               <span className="mr-2">📋</span>
               Copy List
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {shoppingLists.length > 1 && (
@@ -545,6 +553,8 @@ export function ShoppingList() {
           )}
         </SheetContent>
       </Sheet>
+
+      {isQuickListOpen && <QuickList open={isQuickListOpen} onOpenChange={setIsQuickListOpen} />}
 
       {isOcadoOpen && (
         <OcadoBasket
