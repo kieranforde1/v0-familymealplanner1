@@ -8,11 +8,20 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
+    environment: Production  # secrets can be saved here or on the repository
     steps:
       - name: Ping keep-alive endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Set the APP_URL and CRON_SECRET secrets first."
+            exit 1
+          fi
           response=$(curl -s -o /tmp/body.txt -w "%{http_code}" \
-            https://mealplanner1.vercel.app/api/cron/keep-alive)
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "${APP_URL%/}/api/cron/keep-alive")
           echo "Response: $(cat /tmp/body.txt)"
           if [ "$response" != "200" ]; then
             echo "Keep-alive failed with HTTP $response"
