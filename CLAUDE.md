@@ -63,6 +63,7 @@ The shopping list's **Ocado basket** button (`components/ocado-basket.tsx`) work
 - Usage-aware headroom: `loadWeeklyUsage` averages the last 12 weeks of lists; the "wks" setting lets a bigger pack cover that many weeks of usual use.
 - Recipe cost per portion (`lib/ocado/recipe-cost.ts`, `/api/ocado/recipe-costs`) shows on recipe cards, pro rata from saved prices.
 - Weekly planning suggests recipes that use up pantry leftovers.
+- **Paste a list** (Shopping List page, `components/quick-list.tsx`): a pasted shopping note becomes Ocado products picked by the value rule, with questions where the note is vague (`/api/ocado/note`); the pasted basket page is checked for cheaper swaps (`/api/ocado/basket-check`). Both read `lib/ocado/quick-list.ts` and match against `lib/ocado/catalogue.ts` (saved products plus order history), and give text to copy for Claude in Chrome (`quick-list-text.ts`).
 - Tests: `pnpm test` (vitest, `tests/`).
 
 ## Orders, stock and spending (from Ocado emails)
