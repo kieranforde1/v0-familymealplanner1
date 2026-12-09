@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { supabaseAdmin } from "@/lib/supabase/server"
+import { selectIn } from "@/lib/supabase/paged"
 import { loadInsights } from "@/lib/orders/load-insights"
 
 const KEY = "ocado_regulars"
@@ -16,10 +17,10 @@ export async function GET() {
   try {
     const [insights, skip] = await Promise.all([loadInsights(), skipped()])
     const names = insights.regulars.map((r) => r.name)
-    const { data: profiles } = names.length
-      ? await supabaseAdmin.from("product_profiles").select("product_name, ingredient_key").in("product_name", names)
-      : { data: [] }
-    const keyByName = new Map((profiles ?? []).map((p) => [p.product_name, p.ingredient_key]))
+    const profiles = await selectIn(names, (chunk) =>
+      supabaseAdmin.from("product_profiles").select("product_name, ingredient_key").in("product_name", chunk),
+    )
+    const keyByName = new Map(profiles.map((p) => [p.product_name, p.ingredient_key]))
     return NextResponse.json({
       data: insights.regulars.map((r) => ({
         ...r,

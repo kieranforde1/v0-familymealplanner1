@@ -1,6 +1,7 @@
 // Stock in the house: listing it, and taking off what a cooked recipe used. Server only.
 
 import { supabaseAdmin } from "@/lib/supabase/server"
+import { selectIn } from "@/lib/supabase/paged"
 import { aggregateNeeds, ingredientKey, type PantryStock } from "@/lib/shopping/aggregate"
 import { convertQuantity } from "@/lib/utils/quantity"
 import { ukDate } from "./parse-email"
@@ -33,11 +34,10 @@ export async function loadStock(): Promise<StockItem[]> {
     .order("use_by", { ascending: true, nullsFirst: false })
   if (error) throw error
   const names = Array.from(new Set((data ?? []).map((s) => s.product_name)))
-  const { data: profiles, error: pError } = names.length
-    ? await supabaseAdmin.from("product_profiles").select("product_name, category, pack_qty, pack_unit").in("product_name", names)
-    : { data: [], error: null }
-  if (pError) throw pError
-  const byName = new Map((profiles ?? []).map((p) => [p.product_name, p]))
+  const profiles = await selectIn(names, (chunk) =>
+    supabaseAdmin.from("product_profiles").select("product_name, category, pack_qty, pack_unit").in("product_name", chunk),
+  )
+  const byName = new Map(profiles.map((p) => [p.product_name, p]))
   return (data ?? []).map((s) => {
     const p = byName.get(s.product_name)
     return {

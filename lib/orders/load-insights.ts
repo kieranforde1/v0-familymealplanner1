@@ -1,6 +1,7 @@
 // Loads orders, product profiles and waste for the spending page. Server only.
 
 import { supabaseAdmin } from "@/lib/supabase/server"
+import { selectAll } from "@/lib/supabase/paged"
 import { ingredientKey } from "@/lib/shopping/aggregate"
 import { buildInsights, planSpend, type InsightOrder, type InsightProfile, type Insights } from "./insights"
 import { ukDate } from "./parse-email"
@@ -9,7 +10,7 @@ export async function loadInsights(): Promise<Insights> {
   const today = ukDate(new Date().toISOString())
   const since = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10)
   const twelveWeeks = new Date(Date.now() - 84 * 86400000).toISOString()
-  const [{ data: orders, error }, { data: profiles, error: pError }, { data: binned, error: bError }] = await Promise.all([
+  const [{ data: orders, error }, profiles, { data: binned, error: bError }] = await Promise.all([
     supabaseAdmin
       .from("ocado_orders")
       .select(
@@ -19,11 +20,16 @@ export async function loadInsights(): Promise<Insights> {
       .in("status", ["delivered", "ordered"])
       .gte("delivery_date", since)
       .lte("delivery_date", today),
-    supabaseAdmin.from("product_profiles").select("product_name, ingredient_key, category, pack_qty, pack_unit, brand, own_label"),
+    selectAll((from, to) =>
+      supabaseAdmin
+        .from("product_profiles")
+        .select("product_name, ingredient_key, category, pack_qty, pack_unit, brand, own_label")
+        .order("product_name")
+        .range(from, to),
+    ),
     supabaseAdmin.from("stock_items").select("product_name, quantity").eq("status", "binned").gte("finished_at", twelveWeeks),
   ])
   if (error) throw error
-  if (pError) throw pError
   if (bError) throw bError
   const insightOrders: InsightOrder[] = (orders ?? []).map((o) => ({
     delivery_date: o.delivery_date,
@@ -33,7 +39,7 @@ export async function loadInsights(): Promise<Insights> {
     returns: o.ocado_order_returns,
   }))
   const profileMap = new Map(
-    (profiles ?? []).map((p) => [p.product_name, { ...p, ingredient_key: p.ingredient_key ? ingredientKey(p.ingredient_key) : null, pack_qty: p.pack_qty != null ? Number(p.pack_qty) : null } as InsightProfile]),
+    profiles.map((p) => [p.product_name, { ...p, ingredient_key: p.ingredient_key ? ingredientKey(p.ingredient_key) : null, pack_qty: p.pack_qty != null ? Number(p.pack_qty) : null } as InsightProfile]),
   )
   const insights = buildInsights(
     insightOrders,

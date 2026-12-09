@@ -1,9 +1,10 @@
 // Saves Ocado order emails as orders, and keeps stock in step with deliveries. Server only.
 
 import { supabaseAdmin } from "@/lib/supabase/server"
+import { selectAll, selectIn } from "@/lib/supabase/paged"
 import { ingredientKey } from "@/lib/shopping/aggregate"
 import { parseOcadoEmail, ukDate, type ParsedEmail } from "./parse-email"
-import { profileProducts } from "./profile-products"
+import { profileProducts, PROFILES_PER_CALL } from "./profile-products"
 import { extractWithClaude } from "./extract-with-claude"
 import type { PastOrder } from "./past-orders"
 import { receiptSum, type ShopReceipt } from "./shop-receipt"
@@ -284,25 +285,22 @@ export async function deleteShopReceipt(id: string): Promise<boolean> {
 
 /** Product names in orders that haven't been profiled yet */
 export async function unprofiledProducts(limit = 200): Promise<string[]> {
-  const [{ data: lines, error }, { data: profiles, error: pError }] = await Promise.all([
-    supabaseAdmin.from("ocado_order_lines").select("product_name"),
-    supabaseAdmin.from("product_profiles").select("product_name"),
+  const [lines, profiles] = await Promise.all([
+    selectAll((from, to) => supabaseAdmin.from("ocado_order_lines").select("product_name").order("id").range(from, to)),
+    selectAll((from, to) => supabaseAdmin.from("product_profiles").select("product_name").order("product_name").range(from, to)),
   ])
-  if (error) throw error
-  if (pError) throw pError
-  const known = new Set((profiles ?? []).map((p) => p.product_name))
-  return Array.from(new Set((lines ?? []).map((l) => l.product_name)))
+  const known = new Set(profiles.map((p) => p.product_name))
+  return Array.from(new Set(lines.map((l) => l.product_name)))
     .filter((n) => !known.has(n))
     .slice(0, limit)
 }
 
 /** Asks Claude about products not seen before. Returns how many were profiled. */
-export async function refreshProfiles(limit = 80): Promise<number> {
+export async function refreshProfiles(limit = PROFILES_PER_CALL): Promise<number> {
   const names = await unprofiledProducts(limit)
   if (names.length === 0) return 0
-  const { data: ingredients, error } = await supabaseAdmin.from("ingredients").select("item")
-  if (error) throw error
-  const keys = Array.from(new Set((ingredients ?? []).map((i) => ingredientKey(i.item)).filter(Boolean))).sort()
+  const ingredients = await selectAll((from, to) => supabaseAdmin.from("ingredients").select("item").order("id").range(from, to))
+  const keys = Array.from(new Set(ingredients.map((i) => ingredientKey(i.item)).filter(Boolean))).sort()
   const profiles = await profileProducts(names, keys)
   if (profiles.length) {
     const { error: upError } = await supabaseAdmin
@@ -341,9 +339,8 @@ export async function syncStock(today = ukDate(new Date().toISOString())): Promi
   if (!orders?.length) return 0
 
   const names = Array.from(new Set(orders.flatMap((o) => o.ocado_order_lines.map((l) => l.product_name))))
-  const { data: profiles, error: pError } = await supabaseAdmin.from("product_profiles").select("*").in("product_name", names)
-  if (pError) throw pError
-  const profileByName = new Map((profiles ?? []).map((p) => [p.product_name, p]))
+  const profiles = await selectIn(names, (chunk) => supabaseAdmin.from("product_profiles").select("*").in("product_name", chunk))
+  const profileByName = new Map(profiles.map((p) => [p.product_name, p]))
 
   const { data: existing, error: eError } = await supabaseAdmin
     .from("stock_items")
