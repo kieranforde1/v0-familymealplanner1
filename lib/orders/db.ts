@@ -8,6 +8,7 @@ import { profileProducts, PROFILES_PER_CALL } from "./profile-products"
 import { extractWithClaude } from "./extract-with-claude"
 import type { PastOrder } from "./past-orders"
 import { receiptSum, type ShopReceipt } from "./shop-receipt"
+import { stockStorage } from "./freezer"
 
 export interface IncomingEmail {
   messageId: string
@@ -378,8 +379,7 @@ export async function syncStock(today = ukDate(new Date().toISOString())): Promi
         quantity: q,
         arrived_on: order.delivery_date,
         use_by: receipt?.use_by ?? estimate,
-        // Frozen per the receipt goes in the freezer; otherwise the profile knows better (e.g. the fruit bowl)
-        storage: receipt?.storage === "freezer" ? "freezer" : profile.storage,
+        storage: stockStorage(receipt?.storage ?? null, profile.storage),
         status: prev?.status ?? "in_stock",
       })
     }
