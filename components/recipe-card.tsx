@@ -68,7 +68,7 @@ export function RecipeCard({
               {cost && (
                 <span
                   className="text-xs text-muted-foreground"
-                  title={`Priced ${cost.priced} of ${cost.ingredients} ingredients from saved Ocado prices`}
+                  title={`Priced ${cost.priced} of ${cost.ingredients} ingredients from Ocado prices`}
                 >
                   · {cost.priced < cost.ingredients ? "from " : ""}£{(cost.perPortionPence / 100).toFixed(2)}/portion
                 </span>

@@ -44,7 +44,7 @@ export function RecipeLibrary() {
 
   const [costs, setCosts] = useState<Record<string, { perPortionPence: number; priced: number; ingredients: number }>>({})
 
-  // Cost per portion from saved Ocado prices; recipes without any priced ingredient show nothing
+  // Cost per portion from Ocado prices (saved products, else past orders); recipes without any priced ingredient show nothing
   useEffect(() => {
     fetch("/api/ocado/recipe-costs")
       .then((r) => (r.ok ? r.json() : { costs: {} }))

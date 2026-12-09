@@ -302,6 +302,7 @@ const WEIGHT_BY_INGREDIENT: Record<string, number> = {
   "red cabbage": 800,
   fennel: 250,
   "salmon fillet": 125,
+  sausage: 65,
 }
 
 const WEIGHT_BY_COUNT_UNIT: Record<string, number> = {

@@ -43,7 +43,7 @@ For each product give:
 - category: one of the spending categories.
 - storage: where it's kept at home. "none" for anything that isn't food or drink.
 - life_days: typical days from delivery until it should be eaten, as a supermarket's minimum life guarantee would give it (fresh chicken ~4, milk ~6, berries ~3, bread ~4, hard cheese ~14, apples ~14). Frozen food, tins, dried goods, alcohol and non-food: null.
-- pack_qty and pack_unit: the amount in one pack in g, ml or each, from the name or a typical pack (e.g. "Ocado British Chicken Breast Fillets" is about 300 g; "6 Unsmoked Back Bacon Rashers" is 6 each). null when you can't tell.
+- pack_qty and pack_unit: the amount in one pack in g, ml or each, from the name or a typical pack (e.g. "Ocado British Chicken Breast Fillets" is about 300 g; "6 Unsmoked Back Bacon Rashers" is 6 each). null when you can't tell. Give it the way a recipe would measure it: stock pots and concentrates as the ml of stock they make ("8 Chicken Stock Pot" is 4000 ml), stock cubes as each, and a bunch or a whole head by weight (a bunch of spring onions is about 100 g, a whole celery about 400 g), not as 1 each.
 - brand: the brand, e.g. "Ocado", "M&S", "Heinz".
 - own_label: true when it's Ocado's own range.`
 
