@@ -2,6 +2,7 @@
 // products bought in past orders (priced at what was last paid). Server only.
 
 import { supabaseAdmin } from "@/lib/supabase/server"
+import { selectAll } from "@/lib/supabase/paged"
 import type { BaseUnit } from "@/lib/utils/quantity"
 import type { Candidate } from "./select-product"
 
@@ -26,7 +27,7 @@ const HISTORY_DAYS = 182
 
 export async function loadCatalogue(): Promise<CatalogueProduct[]> {
   const since = new Date(Date.now() - HISTORY_DAYS * 86400000).toISOString().slice(0, 10)
-  const [{ data: saved, error }, { data: links, error: lError }, { data: orders, error: oError }, { data: profiles, error: pError }] =
+  const [{ data: saved, error }, { data: links, error: lError }, { data: orders, error: oError }, profiles] =
     await Promise.all([
       supabaseAdmin.from("ocado_products").select("*").eq("available", true),
       supabaseAdmin.from("ingredient_product_links").select("product_id, ingredient_key, status").neq("status", "blocked"),
@@ -39,14 +40,15 @@ export async function loadCatalogue(): Promise<CatalogueProduct[]> {
         .lte("delivery_date", new Date().toISOString().slice(0, 10))
         .gte("delivery_date", since)
         .order("delivery_date", { ascending: true }),
-      supabaseAdmin.from("product_profiles").select("product_name, ingredient_key, category, pack_qty, pack_unit"),
+      selectAll((from, to) =>
+        supabaseAdmin.from("product_profiles").select("product_name, ingredient_key, category, pack_qty, pack_unit").order("product_name").range(from, to),
+      ),
     ])
   if (error) throw error
   if (lError) throw lError
   if (oError) throw oError
-  if (pError) throw pError
 
-  const profileByName = new Map((profiles ?? []).map((p) => [p.product_name.toLowerCase(), p]))
+  const profileByName = new Map(profiles.map((p) => [p.product_name.toLowerCase(), p]))
   const keyByProduct = new Map((links ?? []).map((l) => [l.product_id, l.ingredient_key]))
 
   // What was paid per item, latest first wins; how often it was bought

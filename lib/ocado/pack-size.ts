@@ -14,6 +14,7 @@ const UNIT_FACTORS: Array<[RegExp, BaseUnit, number]> = [
   [/^(l|ltr|litres?|liters?)$/i, "ml", 1000],
   [/^(cl)$/i, "ml", 10],
   [/^(ml)$/i, "ml", 1],
+  [/^(pints?|pt)$/i, "ml", 568],
 ]
 
 function sized(qty: number, unitText: string): PackSize | null {
@@ -29,19 +30,23 @@ export function parsePackSize(text: string | null | undefined): PackSize | null 
     .toLowerCase()
     .replace(/typically:?|approx\.?|min\.?|minimum|serves \d+|per pack|pack of/g, (m) => (m.startsWith("per") || m.startsWith("pack") ? " pack " : " "))
     .replace(/\s+/g, " ")
+    // A weight range ("0.4kg - 0.7kg") counts as its lower end
+    .replace(/\s*-\s*\d+(?:\.\d+)?\s*(?:kg|g|l|ml)\b/g, "")
     .trim()
 
+  // In a product name the pack size comes last ("Ocado 1 Beef Rump Steak 255g",
+  // "Ham 10 Slices 280g"), so the last weight or volume wins over earlier numbers.
   // "4 x 400g", "6x25g"
-  const multi = t.match(/(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\s*([a-z]+)/)
-  if (multi) {
-    const inner = sized(parseFloat(multi[2]), multi[3])
-    if (inner) return { qty: inner.qty * parseFloat(multi[1]), unit: inner.unit }
+  const multis = Array.from(t.matchAll(/(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\s*([a-z]+)/g))
+  for (const m of multis.reverse()) {
+    const inner = sized(parseFloat(m[2]), m[3])
+    if (inner) return { qty: inner.qty * parseFloat(m[1]), unit: inner.unit }
   }
 
-  // "500ml", "1.5 kg", "400 g"
-  const single = t.match(/(\d+(?:\.\d+)?)\s*([a-z]+)/)
-  if (single) {
-    const s = sized(parseFloat(single[1]), single[2])
+  // "500ml", "1.5 kg", "400 g", "75cl"
+  const singles = Array.from(t.matchAll(/(\d+(?:\.\d+)?)\s*([a-z]+)/g))
+  for (const m of singles.reverse()) {
+    const s = sized(parseFloat(m[1]), m[2])
     if (s) return s
   }
 

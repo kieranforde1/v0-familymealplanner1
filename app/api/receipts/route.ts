@@ -12,8 +12,8 @@ export async function POST(request: Request) {
     if ("error" in checked) return NextResponse.json({ error: checked.error }, { status: 400 })
     const { id, duplicate } = await saveShopReceipt(checked.receipt)
     if (!duplicate) {
-      // Up to 40 new names here; Refresh on the Stock page picks up any more
-      await refreshProfiles(40)
+      // Up to 100 new names here; Refresh on the Stock page picks up any more
+      await refreshProfiles()
       await syncStock()
     }
     return NextResponse.json({ id, duplicate })

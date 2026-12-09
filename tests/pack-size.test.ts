@@ -16,3 +16,24 @@ describe("parsePackSize", () => {
   ]
   for (const [text, expected] of cases) it(`parses "${text}"`, () => expect(parsePackSize(text)).toEqual(expected))
 })
+
+describe("parsePackSize on full product names", () => {
+  const names: Array<[string, ReturnType<typeof parsePackSize>]> = [
+    ["Ocado 1 Beef Rump Steak 255g", { qty: 255, unit: "g" }],
+    ["Mowi 4 Scottish Salmon Fillets 460g", { qty: 460, unit: "g" }],
+    ["Ocado British Honey Roast Ham 10 Slices 280g", { qty: 280, unit: "g" }],
+    ["Ocado British Semi Skimmed Milk 4 Pints 2.272L", { qty: 2272, unit: "ml" }],
+    ["Sure Men 72hr Nonstop Antiperspirant Deodorant Roll On Quantum Dry 50ml", { qty: 50, unit: "ml" }],
+    ["Ocado British Chicken Thigh Fillets Boneless 0.4kg - 0.7kg", { qty: 400, unit: "g" }],
+    ["Knorr 8 x 10g Chicken Stock Cubes 8 x 10g", { qty: 80, unit: "g" }],
+    ["Walkers Classic Variety Multipack Crisps 6x25g 6 per pack", { qty: 150, unit: "g" }],
+    ["Ella's Kitchen The Red One Smoothie Pouch Multipack 6+ Months 5 x 90g", { qty: 450, unit: "g" }],
+    ["Heinz Tomato Ketchup 50% Less Sugar & Salt 665g", { qty: 665, unit: "g" }],
+    ["Ocado Roast in the Bag Pork, Sage & Onion Stuffed Whole Chicken 1.5 kg", { qty: 1500, unit: "g" }],
+    ["Trivento Reserve Malbec 75cl", { qty: 750, unit: "ml" }],
+    ["Ocado Garlic 4 per pack", { qty: 4, unit: "each" }],
+    ["itsu ramen noodles serves 4 250g", { qty: 250, unit: "g" }],
+    ["Ocado Cucumber", null],
+  ]
+  for (const [name, expected] of names) it(`reads "${name}"`, () => expect(parsePackSize(name)).toEqual(expected))
+})
