@@ -36,7 +36,7 @@ export interface ProductProfile {
   own_label: boolean
 }
 
-const SYSTEM = `You classify UK supermarket products (from Ocado orders) for a family meal-planning app.
+const SYSTEM = `You classify UK supermarket products (from Ocado orders and shop receipts) for a family meal-planning app.
 
 For each product give:
 - ingredient: the recipe ingredient it is, chosen from the given list of ingredient names when one fits (e.g. "Ocado British Chicken Breast Fillets" is "chicken breast"). Use a short plain name not in the list only for a basic cooking ingredient that isn't there. Use null for anything that isn't cooked with (snacks, drinks, household, toiletries, ready-to-eat treats).
@@ -47,15 +47,33 @@ For each product give:
 - brand: the brand, e.g. "Ocado", "M&S", "Heinz".
 - own_label: true when it's Ocado's own range.`
 
-const BATCH = 40
+const BATCH = 25
+// Batches run side by side so a Refresh fits in one serverless request
+const PARALLEL = 4
+export const PROFILES_PER_CALL = BATCH * PARALLEL
 
 const nullable = (schema: object) => ({ anyOf: [schema, { type: "null" }] })
 
+/**
+ * Profiles names in batches, PARALLEL at a time. A batch that fails is left for the next
+ * call; only if every batch fails is it an error.
+ */
 export async function profileProducts(names: string[], ingredientKeys: string[]): Promise<ProductProfile[]> {
+  const batches: string[][] = []
+  for (let i = 0; i < names.length; i += BATCH) batches.push(names.slice(i, i + BATCH))
   const out: ProductProfile[] = []
-  for (let i = 0; i < names.length; i += BATCH) {
-    out.push(...(await profileBatch(names.slice(i, i + BATCH), ingredientKeys)))
+  let lastError: unknown = null
+  for (let i = 0; i < batches.length; i += PARALLEL) {
+    const results = await Promise.allSettled(batches.slice(i, i + PARALLEL).map((b) => profileBatch(b, ingredientKeys)))
+    for (const r of results) {
+      if (r.status === "fulfilled") out.push(...r.value)
+      else {
+        lastError = r.reason
+        console.error("Couldn't profile a batch of products:", r.reason)
+      }
+    }
   }
+  if (out.length === 0 && lastError) throw lastError
   return out
 }
 

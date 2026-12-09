@@ -77,6 +77,7 @@ export function StockView() {
   const [failed, setFailed] = useState<{ message_id: string; kind: string; sent_at: string; error: string | null }[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const [progress, setProgress] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [freezerName, setFreezerName] = useState("")
   const [freezerQty, setFreezerQty] = useState(1)
@@ -114,17 +115,20 @@ export function StockView() {
   const refresh = async () => {
     setRefreshing(true)
     try {
-      for (let round = 0; round < 6; round++) {
+      // Each round works out up to 100 new products; keep going while it's getting somewhere
+      for (let round = 0; round < 30; round++) {
         const res = await fetch("/api/ocado/orders/refresh", { method: "POST" })
         const d = await res.json()
         if (!res.ok) throw new Error(d.error)
-        if (!d.remaining) break
+        setProgress(d.remaining ? `${d.remaining} products left to work out…` : null)
+        if (!d.remaining || !d.profiled) break
       }
       await load()
     } catch (e: any) {
       toast({ title: "Couldn't refresh", description: e?.message, variant: "destructive" })
     } finally {
       setRefreshing(false)
+      setProgress(null)
     }
   }
 
@@ -307,6 +311,11 @@ export function StockView() {
             {lastDelivered && ` Last delivery ${fmtDate(lastDelivered.delivery_date)}.`}
             {nextOrder && ` Next: ${fmtDate(nextOrder.delivery_date)}.`}
           </p>
+          {progress && (
+            <p className="text-sm mt-1 flex items-center gap-2" role="status">
+              <Loader2 className="h-3 w-3 animate-spin" /> {progress}
+            </p>
+          )}
         </div>
         <div className="flex gap-2 shrink-0">
           <ShopReceiptButton onSaved={load} />
