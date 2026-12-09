@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase/server"
 
-// Recent Ocado orders read from emails, and emails that couldn't be read
+// Recent Ocado orders and shop trips, and emails that couldn't be read
 export async function GET() {
   try {
     const [{ data: orders, error }, { data: failed, error: fError }] = await Promise.all([
       supabaseAdmin
         .from("ocado_orders")
-        .select("id, delivery_date, slot, status, source, total_pence, final_total_pence, ocado_order_lines ( quantity ), ocado_order_returns ( quantity, unit_price_pence )")
+        .select("id, delivery_date, store, slot, status, source, total_pence, final_total_pence, ocado_order_lines ( quantity ), ocado_order_returns ( quantity, unit_price_pence )")
         .order("delivery_date", { ascending: false })
         .limit(20),
       supabaseAdmin.from("ocado_emails").select("message_id, kind, sent_at, error").eq("status", "failed").order("sent_at", { ascending: false }).limit(20),

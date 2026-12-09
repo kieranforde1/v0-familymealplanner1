@@ -6,6 +6,7 @@ import { parseOcadoEmail, ukDate, type ParsedEmail } from "./parse-email"
 import { profileProducts } from "./profile-products"
 import { extractWithClaude } from "./extract-with-claude"
 import type { PastOrder } from "./past-orders"
+import { receiptSum, type ShopReceipt } from "./shop-receipt"
 
 export interface IncomingEmail {
   messageId: string
@@ -18,6 +19,8 @@ export type ApplyResult = { messageId: string; kind: string; status: "applied" |
 
 // Stock is only built from deliveries this recent: older food will have gone
 const STOCK_WINDOW_DAYS = 21
+/** Orders and shop trips share a table; Ocado ones are matched by date and reference */
+const OCADO = "Ocado"
 
 function addDays(date: string, days: number): string {
   const d = new Date(`${date}T12:00:00Z`)
@@ -38,15 +41,15 @@ async function record(email: IncomingEmail, parsed: ParsedEmail | null, status: 
 
 async function findOrder(by: { confirmationRef?: string | null; orderNo?: string | null; deliveryDate?: string | null }) {
   if (by.confirmationRef) {
-    const { data } = await supabaseAdmin.from("ocado_orders").select("*").eq("confirmation_ref", by.confirmationRef).maybeSingle()
+    const { data } = await supabaseAdmin.from("ocado_orders").select("*").eq("store", OCADO).eq("confirmation_ref", by.confirmationRef).maybeSingle()
     if (data) return data
   }
   if (by.orderNo) {
-    const { data } = await supabaseAdmin.from("ocado_orders").select("*").eq("order_no", by.orderNo).maybeSingle()
+    const { data } = await supabaseAdmin.from("ocado_orders").select("*").eq("store", OCADO).eq("order_no", by.orderNo).maybeSingle()
     if (data) return data
   }
   if (by.deliveryDate) {
-    const { data } = await supabaseAdmin.from("ocado_orders").select("*").eq("delivery_date", by.deliveryDate).maybeSingle()
+    const { data } = await supabaseAdmin.from("ocado_orders").select("*").eq("store", OCADO).eq("delivery_date", by.deliveryDate).maybeSingle()
     if (data) return data
   }
   return null
@@ -222,6 +225,61 @@ export async function applyPastOrder(o: PastOrder, today = ukDate(new Date().toI
   }
   if (o.status !== "cancelled") await replaceLines(id, o.lines)
   return order ? "updated" : "added"
+}
+
+/**
+ * Saves a shop's till receipt as a shop trip alongside the Ocado orders, so stock and spending
+ * count it. The same receipt saved twice (same shop, day and total) is only kept once.
+ */
+export async function saveShopReceipt(r: ShopReceipt): Promise<{ id: string; duplicate: boolean }> {
+  const sum = receiptSum(r)
+  const total = r.totalPence ?? sum
+  const { data: same, error: sError } = await supabaseAdmin
+    .from("ocado_orders")
+    .select("id")
+    .eq("store", r.store)
+    .eq("delivery_date", r.date)
+    .eq("total_pence", total)
+    .limit(1)
+  if (sError) throw sError
+  if (same?.length) return { id: same[0].id, duplicate: true }
+
+  const { data, error } = await supabaseAdmin
+    .from("ocado_orders")
+    .insert({
+      store: r.store,
+      delivery_date: r.date,
+      source: "shop",
+      status: "delivered",
+      subtotal_pence: sum + r.savingsPence,
+      savings_pence: r.savingsPence || null,
+      total_pence: total,
+      final_total_pence: total,
+    })
+    .select("id")
+    .single()
+  if (error) throw error
+  const { error: lError } = await supabaseAdmin.from("ocado_order_lines").insert(
+    r.lines.map((l) => ({
+      order_id: data.id,
+      product_name: l.name,
+      quantity: l.quantity,
+      price_pence: l.pricePence,
+      storage: l.storage,
+    })),
+  )
+  if (lError) {
+    await supabaseAdmin.from("ocado_orders").delete().eq("id", data.id)
+    throw lError
+  }
+  return { id: data.id, duplicate: false }
+}
+
+/** Removes a shop trip added from a receipt, with its stock. Ocado orders can't be removed this way. */
+export async function deleteShopReceipt(id: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.from("ocado_orders").delete().eq("id", id).eq("source", "shop").select("id")
+  if (error) throw error
+  return (data?.length ?? 0) > 0
 }
 
 /** Product names in orders that haven't been profiled yet */

@@ -33,6 +33,8 @@ export async function loadCatalogue(): Promise<CatalogueProduct[]> {
       supabaseAdmin
         .from("ocado_orders")
         .select("delivery_date, ocado_order_lines ( product_name, quantity, price_pence )")
+        // Shop receipts name things the shop's way, which won't match Ocado's products
+        .eq("store", "Ocado")
         .in("status", ["delivered", "ordered"])
         .lte("delivery_date", new Date().toISOString().slice(0, 10))
         .gte("delivery_date", since)
