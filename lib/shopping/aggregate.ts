@@ -1,7 +1,9 @@
 // Builds the week's list of what to buy from a set of recipes: one entry per
 // ingredient, with amounts from different recipes added together.
 
-import { normalizeIngredient, pantryItemMatchesIngredient } from "../utils/ingredient-matcher"
+import { ingredientKey, pantryItemMatchesIngredient } from "../utils/ingredient-matcher"
+
+export { ingredientKey }
 import {
   addQuantities,
   convertQuantity,
@@ -44,36 +46,6 @@ export interface PantryStock {
   item: string
   qty?: number | null
   unit?: "g" | "ml" | "each" | null
-}
-
-// Things sold both fresh and as a dried spice or herb. "Ground ginger" must not
-// end up on the same line as fresh ginger.
-const ALSO_SOLD_FRESH = new Set([
-  "ginger", "cilantro", "coriander", "chilli", "chili", "garlic", "parsley", "oregano", "thyme",
-  "basil", "rosemary", "mint", "dill", "sage", "onion", "tomato", "mushroom", "chive",
-])
-
-// "chicken breast, boneless and skinless" → "chicken breast";
-// "garam masala (marinade)" → "garam masala"; "ginger powder" → "ground ginger"
-export function ingredientKey(item: string): string {
-  const cleaned = item
-    .replace(/\([^)]*\)/g, " ")
-    .split(",")[0]
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase()
-    // Words that describe quality or size, not what to buy
-    .replace(/\b(free[- ]range|organic|british|quality|sustainably sourced|ripe|large|medium|small|boneless|skinless|skin[- ]on|good)\b/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-
-  const dried = cleaned.match(/^(ground|dried)\s+(.+)$/) ?? cleaned.match(/^(.+?)\s+(powder)$/)
-  if (dried) {
-    const [prefix, rest] = dried[2] === "powder" ? ["ground", dried[1]] : [dried[1], dried[2]]
-    const base = normalizeIngredient(rest)
-    if (ALSO_SOLD_FRESH.has(base)) return `${prefix} ${base}`
-  }
-  return normalizeIngredient(cleaned)
 }
 
 function mostCommon(values: string[]): string {

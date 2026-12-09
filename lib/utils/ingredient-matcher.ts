@@ -218,14 +218,30 @@ export function findDuplicateIngredients(ingredients: string[]): Map<string, str
  * Check if a pantry item matches an ingredient (with fuzzy matching)
  */
 export function pantryItemMatchesIngredient(pantryItem: string, ingredient: string): boolean {
-  // Exact normalized match
-  if (ingredientsMatch(pantryItem, ingredient)) {
-    return true
+  const want = ingredientKey(ingredient)
+  if (!want) return false
+  // "tex-mex / chilli powder", "honey or sugar": either name counts
+  const parts = pantryItem.split(/\s+\/\s+|\s+or\s+/)
+  // "chicken or vegetable stock" is chicken stock or vegetable stock, not chicken
+  if (parts.length === 2 && !parts[0].includes(" ") && parts[1].includes(" ")) {
+    parts[0] = `${parts[0]} ${parts[1].split(" ").pop()}`
   }
+  const names = [pantryItem, ...parts]
+  return names.some((name) => keysMatch(ingredientKey(name), want))
+}
 
-  // Fuzzy match with high threshold
-  const similarity = ingredientSimilarity(pantryItem, ingredient)
-  return similarity >= 0.7
+// Same key, or one is the other with a word or two more ("chicken stock" and
+// "chicken stock cube"). Whole words only, so "pea" doesn't match "pear", and
+// a dried or ground spice never stands in for the fresh one.
+function keysMatch(a: string, b: string): boolean {
+  if (!a || !b) return false
+  if (a === b) return true
+  const dry = /^(ground|dried) /
+  if (dry.test(a) !== dry.test(b)) return false
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a]
+  const longWords = new Set(long.split(" "))
+  if (short.split(" ").every((w) => longWords.has(w))) return short.length / long.length >= 0.7
+  return ingredientSimilarity(a, b) >= 0.7 && !a.includes(b) && !b.includes(a)
 }
 
 /**
@@ -254,4 +270,34 @@ export function getRecipePantryMatch(
     percentage: total > 0 ? Math.round((matched / total) * 100) : 0,
     missingIngredients,
   }
+}
+
+// Things sold both fresh and as a dried spice or herb. "Ground ginger" must not
+// end up on the same line as fresh ginger.
+const ALSO_SOLD_FRESH = new Set([
+  "ginger", "cilantro", "coriander", "chilli", "chili", "garlic", "parsley", "oregano", "thyme",
+  "basil", "rosemary", "mint", "dill", "sage", "onion", "tomato", "mushroom", "chive",
+])
+
+// "chicken breast, boneless and skinless" → "chicken breast";
+// "garam masala (marinade)" → "garam masala"; "ginger powder" → "ground ginger"
+export function ingredientKey(item: string): string {
+  const cleaned = item
+    .replace(/\([^)]*\)/g, " ")
+    .split(",")[0]
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase()
+    // Words that describe quality or size, not what to buy
+    .replace(/\b(free[- ]range|organic|british|quality|sustainably sourced|ripe|large|medium|small|boneless|skinless|skin[- ]on|good)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+
+  const dried = cleaned.match(/^(ground|dried)\s+(.+)$/) ?? cleaned.match(/^(.+?)\s+(powder)$/)
+  if (dried) {
+    const [prefix, rest] = dried[2] === "powder" ? ["ground", dried[1]] : [dried[1], dried[2]]
+    const base = normalizeIngredient(rest)
+    if (ALSO_SOLD_FRESH.has(base)) return `${prefix} ${base}`
+  }
+  return normalizeIngredient(cleaned)
 }
