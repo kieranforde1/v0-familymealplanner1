@@ -24,9 +24,11 @@ async function ocadoTab() {
 
 // Runs a function from ocado-adapter.js inside the Ocado tab
 async function inOcado(tab, name, arg) {
-  await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["ocado-adapter.js"] })
+  // The page's own context ("MAIN"), so the adapter can read the page's security token
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["ocado-adapter.js"], world: "MAIN" })
   const [result] = await chrome.scripting.executeScript({
     target: { tabId: tab.id },
+    world: "MAIN",
     func: (fn, a) => window.__mealPlannerOcado[fn](a),
     args: [name, arg],
   })
@@ -89,7 +91,12 @@ $("add").addEventListener("click", async () => {
     const result = await inOcado(tab, "addToBasket", lines)
     await app(`/api/ocado/plan/${run.id}`, { method: "PATCH", body: JSON.stringify({ status: "pushed" }) })
     const failed = result?.failed ?? []
-    $("status").textContent = failed.length ? `Added, except: ${failed.join(", ")}` : "All added. Check the basket on Ocado."
+    const there = result?.alreadyThere ?? []
+    $("status").textContent = [
+      failed.length ? `Added, except: ${failed.join(", ")}.` : "All added.",
+      there.length ? `Already enough in the basket: ${there.join(", ")}.` : "",
+      "Check the basket on Ocado.",
+    ].filter(Boolean).join(" ")
   } catch (e) {
     $("status").textContent = e.message
   }
