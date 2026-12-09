@@ -44,6 +44,7 @@ const MASS_VOLUME: Array<[RegExp, BaseUnit, number, boolean?]> = [
   [/^(cups?)$/i, "ml", 240, true],
   [/^(pinch(es)?)$/i, "g", 0.5, true],
   [/^(dash(es)?)$/i, "ml", 1, true],
+  [/^(drops?)$/i, "ml", 0.05, true],
   [/^(oz)$/i, "g", 28, true],
   [/^(lbs?|pounds?)$/i, "g", 454, true],
 ]
@@ -123,7 +124,8 @@ function replaceAsciiFractions(text: string): string {
 }
 
 function normaliseText(amount: string): string {
-  let text = amount.toLowerCase().trim()
+  // En and em dashes in ranges ("1–2") read like hyphens
+  let text = amount.toLowerCase().trim().replace(/[–—]/g, "-")
   text = replaceUnicodeFractions(text)
   text = replaceAsciiFractions(text)
   text = text.replace(/\ba\s+(bunch|handful|knob|pinch|tin|jar|can|sprig|clove)/g, "1 $1")
@@ -161,17 +163,21 @@ function parseSimple(text: string): Quantity | null {
 
   if (!rest) return { qty, unit: "each", countUnit: "each" }
 
-  // Units can be glued to the number ("400g") or separated ("400 g")
+  // Units can be glued to the number ("400g") or separated ("400 g").
+  // Size words come first: "3 large", "1 thumb-size piece", "1⅓ heaped tbsp"
   const words = rest.split(" ")
-  let first = words[0]
+  let i = 0
+  while (i < words.length - 1 && SIZE_WORDS.test(words[i])) i++
+  const first = words[i] ?? ""
   for (const [re, unit, factor, approx] of MASS_VOLUME) {
     if (re.test(first)) return { qty: qty * factor, unit, ...(approx ? { approx } : {}) }
   }
 
-  // Skip size words: "3 large", "1 thumb-size piece", "1 large bulb"
-  let i = 0
-  while (i < words.length && SIZE_WORDS.test(words[i])) i++
-  first = words[i] ?? ""
+  // A length ("5 cm piece" of ginger, "3 cm knob") is one piece, not five
+  if (/^(cm|mm|inch|inches|in)$/.test(first)) {
+    return { qty: 1, unit: "each", countUnit: COUNT_WORDS[words[i + 1] ?? ""] ?? "piece", approx: true }
+  }
+
   if (COUNT_WORDS[first]) return { qty, unit: "each", countUnit: COUNT_WORDS[first] }
 
   // Number followed by something else ("4 leaves" handled above; "8 chicken thighs") is a count

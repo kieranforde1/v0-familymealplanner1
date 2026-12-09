@@ -68,3 +68,18 @@ describe("formatQuantity", () => {
     expect(formatQuantity({ qty: 2, unit: "each", countUnit: "each" })).toBe("2")
   })
 })
+
+describe("parseQuantity on amounts from the family's recipes", () => {
+  const cases: Array<[string, ReturnType<typeof parseQuantity>]> = [
+    ["5 cm piece", { qty: 1, unit: "each", countUnit: "piece", approx: true }],
+    ["3 cm knob", { qty: 1, unit: "each", countUnit: "knob", approx: true }],
+    ["2.5 cm piece", { qty: 1, unit: "each", countUnit: "piece", approx: true }],
+    ["1⅓ heaped tbsp", { qty: 19.995, unit: "ml", approx: true }],
+    ["1–2", { qty: 2, unit: "each", countUnit: "each" }],
+    ["4-5 drops", { qty: 0.25, unit: "ml", approx: true }],
+    ["1 large bulb (320g)", { qty: 320, unit: "g" }],
+    ["1 thumb-size piece", { qty: 1, unit: "each", countUnit: "piece" }],
+    ["3 large, sliced", { qty: 3, unit: "each", countUnit: "each" }],
+  ]
+  for (const [amount, expected] of cases) it(`reads "${amount}"`, () => expect(parseQuantity(amount)).toEqual(expected))
+})
