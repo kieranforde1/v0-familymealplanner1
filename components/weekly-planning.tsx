@@ -512,7 +512,8 @@ export function WeeklyPlanning() {
       new Set([
         ...pantryItems.filter((p) => p.qty != null && p.qty > 0).map((p) => p.item),
         ...stock
-          .filter((s) => s.ingredient_key && s.use_by && !inFreezer(s) && daysUntil(s.use_by) <= 3)
+          // Due in the next 3 days; anything already past its use-by is most likely gone
+          .filter((s) => s.ingredient_key && s.use_by && !inFreezer(s) && daysUntil(s.use_by) <= 3 && daysUntil(s.use_by) >= 0)
           .map((s) => s.ingredient_key!),
       ]),
     )
