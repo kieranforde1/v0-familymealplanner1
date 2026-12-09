@@ -66,6 +66,44 @@ describe("ingredientKey", () => {
     expect(ingredientKey("beef mince")).toBe("ground beef")
     expect(ingredientKey("chicken breast, boneless")).toBe("chicken breast")
   })
+
+  it("makes whole singular words, not stems", async () => {
+    const { ingredientKey } = await import("../lib/shopping/aggregate")
+    const cases: Record<string, string> = {
+      noodles: "noodle",
+      "egg noodles": "egg noodle",
+      chives: "chive",
+      cloves: "clove",
+      asparagus: "asparagus",
+      "sea bass": "sea bass",
+      "water for jus": "water for jus",
+      "Cumberland sausages": "cumberland sausage",
+      "chilli flakes": "chilli flake",
+      "pitted black olives": "pitted black olive",
+      chapattis: "chapatti",
+      radishes: "radish",
+      "kaffir lime leaves": "kaffir lime leaf",
+    }
+    for (const [name, key] of Object.entries(cases)) expect(ingredientKey(name), name).toBe(key)
+  })
+
+  it("merges variants seen in the family's recipes", async () => {
+    const { ingredientKey } = await import("../lib/shopping/aggregate")
+    const same = [
+      ["beef stock cube", "beef stock cubes"],
+      ["cashews", "cashew nuts"],
+      ["rocket", "rocket leaves", "wild rocket"],
+      ["diced chorizo", "chorizo sausage", "smoked chorizo sausage"],
+      ["kidney beans", "red kidney beans", "kidney beans (canned)"],
+      ["fresh basil", "basil leaves (fresh or dried)", "sweet basil leaves"],
+      ["thyme", "thyme sprigs"],
+      ["courgettes", "zucchini / courgette"],
+      ["chopped tomatoes", "canned chopped tomatoes"],
+      ["lemongrass", "lemongrass stalks"],
+      ["iceberg lettuce", "lettuce leaves"],
+    ]
+    for (const group of same) expect(new Set(group.map(ingredientKey)).size, group.join(", ")).toBe(1)
+  })
 })
 
 describe("ingredient merging", () => {

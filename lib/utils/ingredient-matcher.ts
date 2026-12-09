@@ -46,9 +46,9 @@ const INGREDIENT_ALIASES: Record<string, string[]> = {
   "celery": ["celery stalks", "celery sticks"],
   "broccoli": ["broccoli florets", "broccoli head"],
   "spinach": ["baby spinach", "fresh spinach"],
-  "lettuce": ["iceberg lettuce", "romaine lettuce", "cos lettuce"],
+  "lettuce": ["iceberg lettuce", "romaine lettuce", "cos lettuce", "lettuce leaves"],
   "cucumber": ["cucumbers"],
-  "zucchini": ["zucchinis", "courgette", "courgettes"],
+  "zucchini": ["zucchinis", "courgette", "courgettes", "zucchini / courgette", "courgette / zucchini"],
   "mushroom": ["mushrooms", "button mushrooms", "white mushrooms"],
   "egg": ["eggs", "large egg", "large eggs"],
   "bacon": ["streaky bacon", "bacon rashers", "bacon strips"],
@@ -64,20 +64,25 @@ const INGREDIENT_ALIASES: Record<string, string[]> = {
   "stock": ["broth", "bouillon"],
       "vegetable stock": ["vegetable broth", "veggie stock", "veggie broth"],
   "tomato paste": ["tomato puree", "tomato concentrate", "double concentrated tomato puree"],
-  "canned tomatoes": ["tinned tomatoes", "chopped tomatoes", "diced tomatoes", "crushed tomatoes"],
+  "canned tomatoes": ["tinned tomatoes", "chopped tomatoes", "diced tomatoes", "crushed tomatoes", "canned chopped tomatoes", "tinned chopped tomatoes"],
   "lemon": ["lemons", "fresh lemon"],
   "lime": ["limes", "fresh lime"],
   "ginger": ["fresh ginger", "ginger root", "root ginger", "fresh root ginger"],
   "cilantro": ["coriander", "fresh cilantro", "fresh coriander", "coriander leaves", "coriander sprigs", "chopped coriander"],
   "parsley": ["fresh parsley", "flat leaf parsley", "italian parsley"],
-  "basil": ["fresh basil", "sweet basil"],
-  "thyme": ["fresh thyme", "dried thyme"],
+  "basil": ["fresh basil", "sweet basil", "basil leaves", "fresh basil leaves", "sweet basil leaves"],
+  "thyme": ["fresh thyme", "dried thyme", "thyme sprig", "thyme sprigs", "fresh thyme sprigs"],
   "rosemary": ["fresh rosemary", "dried rosemary"],
-  "oregano": ["dried oregano", "fresh oregano"],
+  "oregano": ["dried oregano", "fresh oregano", "oregano leaves", "fresh oregano leaves"],
   "cumin": ["ground cumin", "cumin powder"],
   "paprika": ["sweet paprika", "smoked paprika"],
   "chili powder": ["chilli powder", "chile powder"],
   "cayenne": ["cayenne pepper", "ground cayenne"],
+  "rocket": ["rocket leaves", "wild rocket"],
+  "chorizo": ["chorizo sausage", "smoked chorizo sausage", "diced chorizo", "cooking chorizo"],
+  "cashew": ["cashews", "cashew nuts", "cashew nut"],
+  "kidney bean": ["kidney beans", "red kidney beans"],
+  "lemongrass": ["lemongrass stalk", "lemongrass stalks"],
 }
 
 // Build reverse lookup map
@@ -87,6 +92,21 @@ for (const [canonical, aliases] of Object.entries(INGREDIENT_ALIASES)) {
   for (const alias of aliases) {
     ALIAS_TO_CANONICAL.set(alias.toLowerCase(), canonical.toLowerCase())
   }
+}
+
+// Words that end in s but aren't plurals, and plurals the rules below get wrong
+const NOT_PLURAL = new Set(["asparagus", "hummus", "couscous", "jus", "bass", "swiss", "lemongrass", "molasses", "harissa", "series", "species", "citrus", "watercress", "cress", "grass"])
+const IRREGULAR: Record<string, string> = { chillies: "chilli", chilies: "chili", leaves: "leaf", loaves: "loaf", halves: "half", knives: "knife" }
+
+/** Singular of one word, cautiously: "noodles" → "noodle", "radishes" → "radish", "berries" → "berry". */
+export function singular(word: string): string {
+  if (IRREGULAR[word]) return IRREGULAR[word]
+  if (NOT_PLURAL.has(word) || word.length <= 3 || /(ss|us)$/.test(word)) return word
+  if (/ies$/.test(word)) return word.slice(0, -3) + "y"
+  if (/oes$/.test(word)) return word.slice(0, -2)
+  if (/(ch|sh|x|z|ss)es$/.test(word)) return word.slice(0, -2)
+  if (/s$/.test(word)) return word.slice(0, -1)
+  return word
 }
 
 /**
@@ -111,13 +131,9 @@ export function normalizeIngredient(ingredient: string): string {
     .replace(/\s+(fresh|dried|frozen|optional|to taste)$/g, "")
     // Remove quantities at the start
     .replace(/^\d+[\s\-]*(?:g|kg|ml|l|oz|lb|cup|cups|tbsp|tsp|tablespoon|teaspoon|bunch|head|clove|cloves)?\s*/i, "")
-    // Normalize plurals (simple approach)
-    .replace(/ies$/, "y")
-    .replace(/ves$/, "f")
-    .replace(/oes$/, "o")
-    .replace(/es$/, "")
-    .replace(/s$/, "")
     .trim()
+    // Plural of the last word: "noodles" → "noodle", "chillies" → "chilli"
+    .replace(/[a-z]+$/, singular)
 
   // Check if it matches any known alias
   const canonical = ALIAS_TO_CANONICAL.get(cleaned)
