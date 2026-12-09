@@ -252,15 +252,16 @@ export interface PantryChange {
  * What buying this basket and cooking the week does to the pantry: leftovers
  * of things that keep are added, and amounts the recipes take from the pantry
  * are used up. Fresh and chilled leftovers aren't tracked; they won't last
- * until the next shop.
+ * until the next shop. With `addLeftovers` false (deliveries already go into
+ * stock), only the amounts used are taken off.
  */
-export function pantryChanges(items: PlanItem[], keeps: (category: string) => boolean): PantryChange[] {
+export function pantryChanges(items: PlanItem[], keeps: (category: string) => boolean, addLeftovers = true): PantryChange[] {
   const changes: PantryChange[] = []
   for (const i of items) {
     if (i.fromPantry && i.pantryItemId) {
       changes.push({ ingredientKey: i.ingredientKey, name: i.name, pantryItemId: i.pantryItemId, delta: -i.fromPantry.qty, unit: i.fromPantry.unit })
     }
-    if (!i.skip && i.choice && i.choice.leftover > 0 && keeps(i.category)) {
+    if (addLeftovers && !i.skip && i.choice && i.choice.leftover > 0 && keeps(i.category)) {
       changes.push({ ingredientKey: i.ingredientKey, name: i.name, pantryItemId: i.pantryItemId, delta: i.choice.leftover, unit: i.unit })
     }
   }

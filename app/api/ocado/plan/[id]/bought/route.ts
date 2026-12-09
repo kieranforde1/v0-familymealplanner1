@@ -15,7 +15,20 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     if (error) throw error
     if ((run as any).status === "bought") return NextResponse.json({ error: "Already marked as bought" }, { status: 409 })
 
-    const changes = pantryChanges(((run as any).items ?? []) as PlanItem[], (category) => shelfLifeFor(category) === "long-life")
+    // When Ocado deliveries are tracked as stock, the leftovers arrive there; adding them to
+    // the pantry as well would count them twice
+    const since = new Date(Date.now() - 21 * 86400000).toISOString().slice(0, 10)
+    const { count: tracked, error: stockError } = await supabaseAdmin
+      .from("stock_items")
+      .select("id", { count: "exact", head: true })
+      .not("order_id", "is", null)
+      .gte("arrived_on", since)
+    if (stockError) throw stockError
+    const changes = pantryChanges(
+      ((run as any).items ?? []) as PlanItem[],
+      (category) => shelfLifeFor(category) === "long-life",
+      !tracked,
+    )
 
     const { data: pantry, error: pantryError } = await supabaseAdmin.from("pantry_items").select("id, item, qty, unit")
     if (pantryError) throw pantryError
