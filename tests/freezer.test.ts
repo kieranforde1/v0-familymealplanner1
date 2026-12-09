@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { defrostFor, freezerAttention, freezerEatBy, freezerSuggestions, needsDefrost } from "@/lib/orders/freezer"
+import { defrostFor, freezerAttention, freezerEatBy, freezerSuggestions, needsDefrost, stockStorage } from "@/lib/orders/freezer"
 import type { StockItem } from "@/lib/orders/stock"
 
 const item = (over: Partial<StockItem>): StockItem => ({
@@ -70,5 +70,14 @@ describe("freezerSuggestions", () => {
     const out = freezerSuggestions(stock, recipes, new Set(["c"]))
     expect(out.map((s) => s.recipe.id)).toEqual(["b", "a"])
     expect(out[0].uses).toEqual(["ground beef"])
+  })
+})
+
+describe("stockStorage", () => {
+  it("lets the receipt decide frozen or not, and the profile the rest", () => {
+    expect(stockStorage("freezer", "fridge")).toBe("freezer")
+    expect(stockStorage("fridge", "freezer")).toBe("fridge")
+    expect(stockStorage("cupboard", "fruit bowl")).toBe("fruit bowl")
+    expect(stockStorage(null, "freezer")).toBe("freezer")
   })
 })

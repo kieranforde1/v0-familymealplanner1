@@ -98,3 +98,13 @@ export function freezerSuggestions<R extends { id: string; ingredients: { item: 
     .slice(0, limit)
     .map(({ recipe, uses }) => ({ recipe, uses }))
 }
+
+/**
+ * Where a delivered product is kept. The receipt says whether it came frozen,
+ * so it wins on freezer or not; otherwise the profile knows better (the fruit bowl).
+ */
+export function stockStorage(receipt: string | null, profile: string): string {
+  if (receipt === "freezer") return "freezer"
+  if (receipt && profile === "freezer") return receipt
+  return profile
+}
