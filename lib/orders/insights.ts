@@ -1,5 +1,8 @@
 // Spending trends and money-saving ideas from Ocado orders. Pure functions: the route loads the data.
 
+import { categorizeIngredient } from "@/lib/utils/categorize"
+import { ingredientKey } from "@/lib/utils/ingredient-matcher"
+
 export interface InsightOrder {
   delivery_date: string
   total_pence: number | null
@@ -260,6 +263,44 @@ export interface PlanSpend {
  * delivery date, the ingredient keys of the recipes planned for that week (orders with
  * no plan are left out). Ingredient keys must already be normalised.
  */
+const KIND_WORD = /^(red|green|yellow|orange|white|brown|pork|beef|cumberland|lincolnshire|herby|italian|lean|thick|mild|mature|strong|baby|large|small) /
+
+function withoutKind(key: string): string {
+  let k = key
+  while (KIND_WORD.test(k)) k = k.replace(KIND_WORD, "")
+  return k
+}
+
+/**
+ * Whether a bought product (by ingredient key) is for one of the planned
+ * ingredients. Lenient: "red pepper" counts mixed peppers, "chicken" counts
+ * thighs or breasts, "beef or pork mince" counts either mince.
+ */
+export function forPlan(productKey: string, planned: Set<string>): boolean {
+  if (planned.has(productKey)) return true
+  const product = withoutKind(productKey)
+  const productWords = new Set(productKey.split(" "))
+  for (const key of planned) {
+    for (const name of alternatives(key)) {
+      if (name === productKey || withoutKind(name) === product) return true
+      // A generic meat or fish ("chicken") covers its cuts ("chicken thigh")
+      const words = name.split(" ")
+      if (categorizeIngredient(name) === "meat" && words.every((w) => productWords.has(w))) return true
+    }
+  }
+  return false
+}
+
+// "beef or pork mince" is beef mince or pork mince
+function alternatives(key: string): string[] {
+  const parts = key.split(/ or | \/ /)
+  if (parts.length === 1) return [key]
+  if (parts.length === 2 && !parts[0].includes(" ") && parts[1].includes(" ")) {
+    parts[0] = `${parts[0]} ${parts[1].split(" ").pop()}`
+  }
+  return parts.map(ingredientKey)
+}
+
 export function planSpend(
   orders: InsightOrder[],
   profiles: Map<string, InsightProfile>,
@@ -278,7 +319,7 @@ export function planSpend(
       const category = profile?.category ?? "other"
       if (NOT_FOOD.has(category)) continue
       food += line.price_pence
-      if (profile?.ingredient_key && keys.has(profile.ingredient_key)) plan += line.price_pence
+      if (profile?.ingredient_key && forPlan(profile.ingredient_key, keys)) plan += line.price_pence
       else other.set(category, (other.get(category) ?? 0) + line.price_pence)
     }
   }
