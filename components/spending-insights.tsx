@@ -145,9 +145,9 @@ export function SpendingInsights() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Stat label="Average week" value={data.averageWeekPence !== null ? pounds(data.averageWeekPence) : "–"} />
         <Stat
-          label="Last 4 weeks"
+          label={`Last ${data.trendWeeks ?? 4} weeks`}
           value={data.trend !== null ? `${data.trend > 0 ? "+" : ""}${Math.round(data.trend * 100)}%` : "–"}
-          note="against the 4 before"
+          note={`against the ${data.trendWeeks ?? 4} before`}
         />
         <Stat label="Returned at the door" value={pounds(data.returns.pence)} note={`${data.returns.count} items, 12 weeks`} />
         <Stat label="Binned" value={pounds(data.waste.pence)} note={`${data.waste.count} items, 12 weeks`} />

@@ -34,6 +34,10 @@ describe("parsePackSize on full product names", () => {
     ["Ocado Garlic 4 per pack", { qty: 4, unit: "each" }],
     ["itsu ramen noodles serves 4 250g", { qty: 250, unit: "g" }],
     ["Ocado Cucumber", null],
+    ["Always Sanitary Towels Ultra Normal (Size 1) 13 per pack", { qty: 13, unit: "each" }],
+    ["Galpharm Ibuprofen 200mg Coated Tablets 16 per pack", { qty: 16, unit: "each" }],
+    ["Regina Absorb Kitchen Towel 150 Supersized Sheets 2 Roll 2 per pack", { qty: 2, unit: "each" }],
+    ["Warburtons 6 Original Crumpets 6 per pack", { qty: 6, unit: "each" }],
   ]
   for (const [name, expected] of names) it(`reads "${name}"`, () => expect(parsePackSize(name)).toEqual(expected))
 })

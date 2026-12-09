@@ -99,3 +99,26 @@ describe("planSpend", () => {
     expect(planSpend([order("2026-11-08")], profiles, new Map())).toBeNull()
   })
 })
+
+describe("spend trend", () => {
+  // Same spend every week from 3 Aug, except no delivery in the week of 26 Oct
+  // and a double one the week after: a gap from delivery days, not spending
+  const orders: InsightOrder[] = []
+  for (let d = Date.parse("2026-08-03T12:00:00Z"); d <= Date.parse("2026-11-23T12:00:00Z"); d += 7 * 86400000) {
+    const date = new Date(d).toISOString().slice(0, 10)
+    if (date === "2026-10-26") continue
+    orders.push(order(date, [["Shop", 1, date === "2026-11-02" ? 2000 : 1000]]))
+  }
+
+  it("compares 8 weeks with 8 once there are 16 weeks, so one empty week doesn't swing it", () => {
+    const insights = buildInsights(orders, new Map(), [], "2026-11-30")
+    expect(insights.trendWeeks).toBe(8)
+    expect(insights.trend).toBeCloseTo(0)
+  })
+
+  it("compares 4 with 4 when there's less history", () => {
+    const insights = buildInsights(orders.filter((o) => o.delivery_date >= "2026-09-28"), new Map(), [], "2026-11-30")
+    expect(insights.trendWeeks).toBe(4)
+    expect(insights.trend).toBeCloseTo(5000 / 3000 - 1)
+  })
+})

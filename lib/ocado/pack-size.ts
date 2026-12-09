@@ -50,7 +50,11 @@ export function parsePackSize(text: string | null | undefined): PackSize | null 
     if (s) return s
   }
 
-  // "6 pack", "pack 6", "x6", "6 each", "12 eggs"
+  // "13 per pack" says how many, whatever came before ("Size 1", "200mg", "150 Sheets")
+  const perPack = Array.from(t.matchAll(/(\d+)\s*pack\b/g)).pop()
+  if (perPack) return { qty: parseInt(perPack[1], 10), unit: "each" }
+
+  // "pack 6", "x6", "6 each", "12 eggs"
   const count = t.match(/(?:x\s*)?(\d+)\s*(?:pack|each|per|pcs|pieces)?/) ?? t.match(/pack\s*(\d+)/)
   if (count) return { qty: parseInt(count[1], 10), unit: "each" }
 

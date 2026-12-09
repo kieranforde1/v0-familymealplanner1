@@ -21,8 +21,9 @@ export interface InsightProfile {
 export interface Insights {
   weeks: { weekStart: string; pence: number }[]
   averageWeekPence: number | null
-  // Last 4 weeks against the 4 before, as a fraction (0.1 = 10% more)
+  // The last trendWeeks weeks against the same number before, as a fraction (0.1 = 10% more)
   trend: number | null
+  trendWeeks: number
   categories: { category: string; pence: number; share: number }[]
   topProducts: { name: string; pence: number; times: number }[]
   priceChanges: { name: string; fromPence: number; toPence: number; change: number }[]
@@ -90,10 +91,13 @@ export function buildInsights(
   const firstWeek = delivered.length ? weekStart(delivered[0].delivery_date) : null
   const counted = weeks.filter((w) => firstWeek && w.weekStart >= firstWeek && w.weekStart < thisWeek)
   const averageWeekPence = counted.length ? Math.round(counted.reduce((a, w) => a + w.pence, 0) / counted.length) : null
-  const last4 = counted.slice(-4)
-  const prev4 = counted.slice(-8, -4)
+  // 8 weeks against 8 once there's enough history: with 4, one week with no
+  // delivery (a Friday order, then a Thursday one) swings it by a quarter
+  const trendWeeks = counted.length >= 16 ? 8 : 4
+  const lastN = counted.slice(-trendWeeks)
+  const prevN = counted.slice(-2 * trendWeeks, -trendWeeks)
   const sum = (ws: typeof weeks) => ws.reduce((a, w) => a + w.pence, 0)
-  const trend = last4.length === 4 && prev4.length === 4 && sum(prev4) > 0 ? sum(last4) / sum(prev4) - 1 : null
+  const trend = prevN.length === trendWeeks && sum(prevN) > 0 ? sum(lastN) / sum(prevN) - 1 : null
 
   // The last 12 weeks, for categories, top products and swaps
   const since = addDays(thisWeek, -84)
@@ -227,6 +231,7 @@ export function buildInsights(
     weeks,
     averageWeekPence,
     trend,
+    trendWeeks,
     categories,
     topProducts,
     priceChanges,
