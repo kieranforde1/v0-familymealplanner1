@@ -4,10 +4,10 @@ Takes the newest basket from the meal planner and, in your logged-in ocado.com
 tab, finds products for ingredients that don't have any yet and adds the chosen
 products to your Ocado basket.
 
-**Status: scaffold.** Everything except the two functions in `ocado-adapter.js`
-works. Those need Ocado's own search and add-to-basket requests, which can only
-be found from a logged-in browser (see below). Until then, use the meal planner's
-**Copy product search** and **Copy basket list** buttons with Claude in Chrome.
+**Status:** **Find products** works (it uses Ocado's own search request,
+captured December 2026). **Add to Ocado basket** isn't finished: it needs the
+body of Ocado's add-to-basket request. Until then, use the meal planner's
+**Copy basket list** button with Claude in Chrome.
 
 ## Install
 
