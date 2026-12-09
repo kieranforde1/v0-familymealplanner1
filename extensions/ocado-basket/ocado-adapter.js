@@ -138,6 +138,22 @@
 
   const APPLY = "/api/cart/v1/carts/active/apply-quantity?cartProductSorting=CATEGORIES"
 
+  const norm = (t) => String(t ?? "").toLowerCase().replace(/[^a-z0-9.]+/g, " ").trim()
+
+  // Ocado's product id for a product known only by name (e.g. a regular from past
+  // orders, whose name may include the pack size: "Ocado Milk 4 Pints 2.272L")
+  async function findByName(name) {
+    const want = norm(name)
+    const found = await searchProducts(name)
+    const withPack = found.find((p) => norm(`${p.name} ${p.pack_size}`) === want)
+    if (withPack) return withPack.sku
+    // Same name in more than one size: don't guess
+    const sameName = found.filter((p) => norm(p.name) === want)
+    if (sameName.length) return sameName.length === 1 ? sameName[0].sku : null
+    const close = found.filter((p) => want.startsWith(norm(p.name)) && want.includes(norm(p.pack_size)))
+    return close.length === 1 ? close[0].sku : null
+  }
+
   /**
    * Put the plan's products in the basket, topping up: each product ends up at
    * whichever is larger, what's already there or what the plan needs. Never
@@ -145,6 +161,7 @@
    * quantity; in case it ever adds instead, the first change to a product that's
    * already in the basket is checked against the basket Ocado sends back.
    * @param {Array<{sku: string|null, url: string|null, name: string, quantity: number}>} lines
+   *   Lines without a sku are looked up on Ocado by name.
    * @returns {Promise<{failed: string[], alreadyThere: string[]}>}
    */
   async function addToBasket(lines) {
@@ -154,8 +171,15 @@
     const names = new Map()
     for (const line of lines) {
       const n = Math.max(0, Math.round(Number(line.quantity) || 0))
-      if (!line.sku) failed.push(`${line.name} (no Ocado id)`)
-      else if (n > 0) {
+      if (n > 0 && !line.sku) {
+        try {
+          line.sku = await findByName(line.name)
+        } catch {
+          line.sku = null
+        }
+        if (!line.sku) failed.push(`${line.name} (not found on Ocado by that name, or more than one size)`)
+      }
+      if (n > 0 && line.sku) {
         want.set(line.sku, (want.get(line.sku) ?? 0) + n)
         names.set(line.sku, line.name)
       }

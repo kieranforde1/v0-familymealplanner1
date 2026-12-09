@@ -5,6 +5,7 @@
 const $ = (id) => document.getElementById(id)
 let settings = {}
 let run = null
+let regulars = []
 
 async function app(path, init = {}) {
   const res = await fetch(`${settings.appUrl}${path}`, {
@@ -40,16 +41,22 @@ function render() {
   const ready = toBuy.filter((i) => i.choice)
   const missing = toBuy.filter((i) => !i.choice)
   const total = ready.reduce((s, i) => s + i.choice.costPence, 0)
-  $("summary").textContent = `${ready.length} items, £${(total / 100).toFixed(2)}${missing.length ? ` · ${missing.length} without a product` : ""}`
+  const regularsPence = regulars.reduce((s, r) => s + r.pence, 0)
+  $("summary").textContent = `${ready.length} items${regulars.length ? ` + ${regulars.length} regulars` : ""}, £${((total + regularsPence) / 100).toFixed(2)}${missing.length ? ` · ${missing.length} without a product` : ""}`
   $("items").innerHTML = ""
   for (const i of ready) {
     const li = document.createElement("li")
     li.textContent = `${i.choice.packs} × ${i.choice.name}`
     $("items").append(li)
   }
+  for (const r of regulars) {
+    const li = document.createElement("li")
+    li.textContent = `${r.quantity} × ${r.name} (regular)`
+    $("items").append(li)
+  }
   $("find").hidden = missing.length === 0
   $("find").textContent = `Find products for ${missing.length} ingredient(s)`
-  $("add").hidden = ready.length === 0
+  $("add").hidden = ready.length === 0 && regulars.length === 0
 }
 
 async function load() {
@@ -59,6 +66,11 @@ async function load() {
     return
   }
   run = await app("/api/ocado/plan")
+  // Ticked regulars from the meal planner, except ones a recipe ingredient already covers
+  const keys = new Set(run.items.map((i) => i.ingredientKey))
+  regulars = ((await app("/api/ocado/regulars").catch(() => [])) ?? []).filter(
+    (r) => r.included && (!r.ingredientKey || !keys.has(r.ingredientKey)),
+  )
   render()
 }
 
@@ -87,6 +99,7 @@ $("add").addEventListener("click", async () => {
     const lines = run.items
       .filter((i) => !i.skip && i.choice)
       .map((i) => ({ sku: i.choice.sku, url: i.choice.url, name: i.choice.name, quantity: i.choice.packs }))
+      .concat(regulars.map((r) => ({ sku: null, url: null, name: r.name, quantity: r.quantity })))
     $("status").textContent = "Adding…"
     const result = await inOcado(tab, "addToBasket", lines)
     await app(`/api/ocado/plan/${run.id}`, { method: "PATCH", body: JSON.stringify({ status: "pushed" }) })
