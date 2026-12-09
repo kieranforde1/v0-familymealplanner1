@@ -73,6 +73,9 @@
 
   // The token Ocado's site sends with changes (x-csrf-token)
   function csrfToken() {
+    // Where Ocado's site keeps it (December 2026)
+    const known = window.__INITIAL_STATE__?.session?.csrf
+    if (typeof known === "string" && known) return known
     const cookie = document.cookie.split("; ").find((c) => /csrf|xsrf/i.test(c.split("=")[0]))
     if (cookie) return decodeURIComponent(cookie.split("=").slice(1).join("="))
     const meta = document.querySelector('meta[name*="csrf" i]')
