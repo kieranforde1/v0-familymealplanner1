@@ -119,7 +119,7 @@ export function SpendingInsights() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-2xl font-serif font-semibold">Spending</h2>
-          <p className="text-sm text-muted-foreground mt-1">From delivered Ocado orders, after anything returned at the door.</p>
+          <p className="text-sm text-muted-foreground mt-1">From Ocado orders (after anything returned at the door) and shop receipts.</p>
         </div>
         <Button variant="outline" size="sm" onClick={summarise} disabled={summarising}>
           {summarising ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}

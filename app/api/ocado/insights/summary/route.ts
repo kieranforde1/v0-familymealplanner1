@@ -4,7 +4,7 @@ import { loadInsights } from "@/lib/orders/load-insights"
 
 export const maxDuration = 60
 
-const SYSTEM = `You look at a UK family's Ocado grocery spending and write a short, plain-English summary for them.
+const SYSTEM = `You look at a UK family's grocery spending (mostly Ocado, plus shop receipts) and write a short, plain-English summary for them.
 
 Write 4 to 6 bullet points in Markdown ("- " at the start of each). Cover what stands out: how spending is moving, where most of it goes, and the most useful concrete ways to spend less, with £ amounts from the data. Name specific products. Don't repeat every number, don't moralise about treats, and don't suggest anything the data doesn't support. Amounts in the data are in pence; write them in pounds.`
 

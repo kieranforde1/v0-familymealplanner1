@@ -15,10 +15,12 @@ import { formatPence } from "@/lib/ocado/select-product"
 import type { StockItem } from "@/lib/orders/stock"
 import { freezerAttention, freezerEatBy, inFreezer } from "@/lib/orders/freezer"
 import { PAST_ORDERS_PROMPT } from "@/lib/orders/past-orders"
+import { ShopReceiptButton } from "@/components/shop-receipt"
 
 interface OrderSummary {
   id: string
   delivery_date: string
+  store: string
   slot: string | null
   status: string
   source: string
@@ -98,6 +100,16 @@ export function StockView() {
   useEffect(() => {
     load()
   }, [load])
+
+  const removeShop = async (o: OrderSummary) => {
+    if (!confirm(`Remove the ${o.store} receipt from ${fmtDate(o.delivery_date)} and what it added to stock?`)) return
+    const res = await fetch(`/api/receipts?id=${o.id}`, { method: "DELETE" })
+    if (!res.ok) {
+      toast({ title: "Couldn't remove it", variant: "destructive" })
+      return
+    }
+    await load()
+  }
 
   const refresh = async () => {
     setRefreshing(true)
@@ -214,8 +226,8 @@ export function StockView() {
     )
   }
 
-  const lastDelivered = orders.find((o) => o.status === "delivered")
-  const nextOrder = orders.filter((o) => o.status === "ordered" && o.delivery_date >= todayISO()).at(-1)
+  const lastDelivered = orders.find((o) => o.status === "delivered" && o.store === "Ocado")
+  const nextOrder = orders.filter((o) => o.status === "ordered" && o.store === "Ocado" && o.delivery_date >= todayISO()).at(-1)
 
   const row = (item: StockItem) => {
     const label = useByLabel(item)
@@ -291,22 +303,26 @@ export function StockView() {
         <div>
           <h2 className="text-2xl font-serif font-semibold">What&apos;s in stock</h2>
           <p className="text-sm text-muted-foreground mt-1">
-            From your Ocado orders. Use-by dates are estimates: tap one to change it.
+            From your Ocado orders and shop receipts. Use-by dates are estimates: tap one to change it.
             {lastDelivered && ` Last delivery ${fmtDate(lastDelivered.delivery_date)}.`}
             {nextOrder && ` Next: ${fmtDate(nextOrder.delivery_date)}.`}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={refresh} disabled={refreshing}>
-          {refreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-          <span className="ml-2 hidden sm:inline">Refresh</span>
-        </Button>
+        <div className="flex gap-2 shrink-0">
+          <ShopReceiptButton onSaved={load} />
+          <Button variant="outline" size="sm" onClick={refresh} disabled={refreshing}>
+            {refreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            <span className="ml-2 hidden sm:inline">Refresh</span>
+          </Button>
+        </div>
       </div>
 
       {orders.length === 0 && (
         <Card>
           <CardContent className="py-6 text-sm text-muted-foreground">
             No Ocado orders yet. Set up the Gmail script in <code>integrations/gmail-ocado/README.md</code> to read your order
-            emails, then press Refresh, or import past orders from your Ocado account below.
+            emails, then press Refresh, or import past orders from your Ocado account below. Bought something in a shop? Press
+            Add a receipt.
           </CardContent>
         </Card>
       )}
@@ -404,18 +420,33 @@ export function StockView() {
       {orders.length > 0 && (
         <Collapsible>
           <CollapsibleTrigger className="flex items-center gap-2 text-sm font-medium">
-            <ChevronDown className="h-4 w-4" /> Orders
+            <ChevronDown className="h-4 w-4" /> Orders and shops
             {failed.length > 0 && <Badge variant="destructive">{failed.length} unread</Badge>}
           </CollapsibleTrigger>
           <CollapsibleContent className="mt-3 flex flex-col gap-1 text-sm">
             {orders.map((o) => (
               <div key={o.id} className="flex justify-between gap-2 py-1 border-b">
                 <span>
-                  {fmtDate(o.delivery_date)} · {o.items} items
+                  {fmtDate(o.delivery_date)}
+                  {o.store !== "Ocado" && ` · ${o.store}`} · {o.items} items
                   {o.returned > 0 && <span className="text-muted-foreground"> · {o.returned} returned</span>}
                   {o.status !== "delivered" && <span className="text-muted-foreground"> · {o.status}</span>}
                 </span>
-                <span>{formatPence(o.final_total_pence ?? o.total_pence ?? 0)}</span>
+                <span className="flex items-center gap-1">
+                  {formatPence(o.final_total_pence ?? o.total_pence ?? 0)}
+                  {o.source === "shop" && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-6 w-6"
+                      onClick={() => removeShop(o)}
+                      aria-label={`Remove the ${o.store} receipt from ${fmtDate(o.delivery_date)}`}
+                      title="Remove this receipt and what it added to stock"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </span>
               </div>
             ))}
             {failed.map((f) => (
