@@ -122,3 +122,17 @@ describe("spend trend", () => {
     expect(insights.trend).toBeCloseTo(5000 / 3000 - 1)
   })
 })
+
+describe("forPlan", () => {
+  it("matches planned ingredients to bought products leniently, but not other vegetables", async () => {
+    const { forPlan } = await import("@/lib/orders/insights")
+    const plan = new Set(["red bell pepper", "chicken", "beef or pork mince", "onion", "potato"])
+    expect(forPlan("bell pepper", plan)).toBe(true)
+    expect(forPlan("chicken thigh", plan)).toBe(true)
+    expect(forPlan("ground beef", plan)).toBe(true)
+    expect(forPlan("onion", plan)).toBe(true)
+    expect(forPlan("spring onion", plan)).toBe(false)
+    expect(forPlan("sweet potato", plan)).toBe(false)
+    expect(forPlan("milk", plan)).toBe(false)
+  })
+})
