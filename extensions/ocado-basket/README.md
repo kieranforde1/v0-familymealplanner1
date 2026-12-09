@@ -8,6 +8,8 @@ products to your Ocado basket.
 December 2026). **Add to Ocado basket** reads what's already in the basket and
 tops up: each product ends at whichever is larger, what's there or what the
 plan needs. It never lowers a quantity; anything it couldn't add is listed.
+Ticked regulars (from the basket screen in the meal planner) are added too,
+found on Ocado by name; ones a recipe ingredient already covers are left out.
 If Ocado changes its site, the meal planner's **Copy basket list** button with
 Claude in Chrome still works.
 
