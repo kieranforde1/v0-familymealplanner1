@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { defrostFor, freezerAttention, freezerEatBy, freezerSuggestions, needsDefrost, stockStorage } from "@/lib/orders/freezer"
+import { defrostFor, freezerAttention, freezerEatBy, freezerSuggestions, needsDefrost, stockFor, stockStorage } from "@/lib/orders/freezer"
 import type { StockItem } from "@/lib/orders/stock"
 
 const item = (over: Partial<StockItem>): StockItem => ({
@@ -79,5 +79,21 @@ describe("stockStorage", () => {
     expect(stockStorage("fridge", "freezer")).toBe("fridge")
     expect(stockStorage("cupboard", "fruit bowl")).toBe("fruit bowl")
     expect(stockStorage(null, "freezer")).toBe("freezer")
+  })
+})
+
+describe("stockFor", () => {
+  it("takes exact matches first, then near ones, soonest first", () => {
+    const stock = [
+      { ingredient_key: "chicken thigh", quantity: 2, use_by: "2026-12-11" },
+      { ingredient_key: "chicken", quantity: 1, use_by: "2026-12-12" },
+      { ingredient_key: "chicken breast", quantity: 1, use_by: "2026-12-10" },
+      { ingredient_key: "chicken stock", quantity: 1, use_by: null },
+      { ingredient_key: "bell pepper", quantity: 2, use_by: "2026-12-11" },
+      { ingredient_key: "spring onion", quantity: 1, use_by: "2026-12-07" },
+    ]
+    expect(stockFor("chicken", stock).map((s) => s.ingredient_key)).toEqual(["chicken", "chicken breast", "chicken thigh"])
+    expect(stockFor("red bell pepper", stock).map((s) => s.ingredient_key)).toEqual(["bell pepper"])
+    expect(stockFor("onion", stock)).toEqual([])
   })
 })
