@@ -39,7 +39,7 @@ export interface ProductProfile {
 const SYSTEM = `You classify UK supermarket products (from Ocado orders and shop receipts) for a family meal-planning app.
 
 For each product give:
-- ingredient: the recipe ingredient it is, chosen from the given list of ingredient names when one fits (e.g. "Ocado British Chicken Breast Fillets" is "chicken breast"). Use a short plain name not in the list only for a basic cooking ingredient that isn't there. Use null for anything that isn't cooked with (snacks, drinks, household, toiletries, ready-to-eat treats).
+- ingredient: the recipe ingredient it is, chosen from the given list of ingredient names when one fits (e.g. "Ocado British Chicken Breast Fillets" is "chicken breast"). Use a short plain name not in the list for a basic cooking ingredient that isn't there, and for everyday food the family keeps in stock (bread, ham, salami, crumpets, baked beans). Use null for snacks, drinks, household, toiletries, sweets, cereals and ready meals.
 - category: one of the spending categories.
 - storage: where it's kept at home. "none" for anything that isn't food or drink.
 - life_days: typical days from delivery until it should be eaten, as a supermarket's minimum life guarantee would give it (fresh chicken ~4, milk ~6, berries ~3, bread ~4, hard cheese ~14, apples ~14). Frozen food, tins, dried goods, alcohol and non-food: null.
