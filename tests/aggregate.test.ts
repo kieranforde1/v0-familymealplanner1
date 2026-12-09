@@ -150,3 +150,24 @@ describe("pantry quantities", () => {
     expect(needs[0].quantity?.qty).toBe(5)
   })
 })
+
+describe("pantryItemMatchesIngredient", () => {
+  it("matches what the pantry really covers", async () => {
+    const { pantryItemMatchesIngredient: m } = await import("../lib/utils/ingredient-matcher")
+    expect(m("chicken stock cubes", "chicken stock")).toBe(true)
+    expect(m("tex-mex / chilli powder", "chilli powder")).toBe(true)
+    expect(m("honey or sugar", "honey")).toBe(true)
+    expect(m("chicken or vegetable stock", "vegetable stock")).toBe(true)
+    expect(m("garlic cloves", "garlic, minced")).toBe(true)
+  })
+
+  it("doesn't let one thing stand in for another", async () => {
+    const { pantryItemMatchesIngredient: m } = await import("../lib/utils/ingredient-matcher")
+    expect(m("frozen peas", "pear")).toBe(false)
+    expect(m("ground coriander", "fresh coriander")).toBe(false)
+    expect(m("ground ginger", "fresh root ginger")).toBe(false)
+    expect(m("fresh ginger", "ground ginger")).toBe(false)
+    expect(m("chicken or vegetable stock", "chicken")).toBe(false)
+    expect(m("rice", "rice vinegar")).toBe(false)
+  })
+})
