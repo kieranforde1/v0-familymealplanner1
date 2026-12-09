@@ -71,6 +71,11 @@ describe("buildInsights", () => {
     expect(insights.returns).toMatchObject({ count: 1, pence: 100 })
     expect(insights.waste).toEqual({ count: 1, pence: 100 })
   })
+
+  it("counts a half-used pack in the bin as half a pack", () => {
+    const half = buildInsights(orders, profiles, [{ product_name: "Wipes", quantity: 0.5 }], "2026-11-30")
+    expect(half.waste).toEqual({ count: 1, pence: 50 })
+  })
 })
 
 describe("planSpend", () => {
@@ -134,5 +139,6 @@ describe("forPlan", () => {
     expect(forPlan("spring onion", plan)).toBe(false)
     expect(forPlan("sweet potato", plan)).toBe(false)
     expect(forPlan("milk", plan)).toBe(false)
+    expect(forPlan("chicken stock", plan)).toBe(false)
   })
 })

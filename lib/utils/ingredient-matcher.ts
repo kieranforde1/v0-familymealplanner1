@@ -1,3 +1,5 @@
+import { categorizeIngredient } from "./categorize"
+
 /**
  * Ingredient matching and normalization utilities
  * Handles variations like "chicken breast" vs "chicken breasts" vs "boneless chicken breast"
@@ -300,4 +302,42 @@ export function ingredientKey(item: string): string {
     if (ALSO_SOLD_FRESH.has(base)) return `${prefix} ${base}`
   }
   return normalizeIngredient(cleaned)
+}
+
+const KIND_WORD = /^(red|green|yellow|orange|white|brown|pork|beef|cumberland|lincolnshire|herby|italian|lean|thick|mild|mature|strong|baby|large|small) /
+
+function withoutKind(key: string): string {
+  let k = key
+  while (KIND_WORD.test(k)) k = k.replace(KIND_WORD, "")
+  return k
+}
+
+// "beef or pork mince" is beef mince or pork mince
+function alternatives(key: string): string[] {
+  const parts = key.split(/ or | \/ /)
+  if (parts.length === 1) return [key]
+  if (parts.length === 2 && !parts[0].includes(" ") && parts[1].includes(" ")) {
+    parts[0] = `${parts[0]} ${parts[1].split(" ").pop()}`
+  }
+  return parts.map(ingredientKey)
+}
+
+/**
+ * Whether a product (by ingredient key) is the food a recipe or plan asks for
+ * (by ingredient key). Lenient: "red bell pepper" takes mixed peppers,
+ * "chicken" takes thighs or breasts, "beef or pork mince" takes either. Other
+ * vegetables stay apart: "onion" isn't spring onion.
+ */
+export function sameFood(wanted: string, product: string): boolean {
+  if (!wanted || !product) return false
+  if (wanted === product) return true
+  const plain = withoutKind(product)
+  const productWords = new Set(product.split(" "))
+  const productIsMeat = categorizeIngredient(product) === "meat"
+  for (const name of alternatives(wanted)) {
+    if (name === product || withoutKind(name) === plain) return true
+    // A generic meat or fish ("chicken") covers its cuts ("chicken thigh"), not chicken stock
+    if (productIsMeat && categorizeIngredient(name) === "meat" && name.split(" ").every((w) => productWords.has(w))) return true
+  }
+  return false
 }

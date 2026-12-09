@@ -2,6 +2,7 @@
 // Pure functions, used by the stock page and weekly planning.
 
 import { ingredientKey } from "@/lib/shopping/aggregate"
+import { sameFood } from "@/lib/utils/ingredient-matcher"
 import { categorizeIngredient } from "@/lib/utils/categorize"
 import type { StockItem } from "./stock"
 
@@ -107,4 +108,17 @@ export function stockStorage(receipt: string | null, profile: string): string {
   if (receipt === "freezer") return "freezer"
   if (receipt && profile === "freezer") return receipt
   return profile
+}
+
+/**
+ * Stock a recipe ingredient (by key) can come out of: exact matches first,
+ * then near ones ("chicken" from chicken thighs), each soonest use-by first.
+ */
+export function stockFor<S extends Pick<StockItem, "ingredient_key" | "quantity" | "use_by">>(key: string, stock: S[]): S[] {
+  const have = stock.filter((s) => s.ingredient_key && s.quantity > 0)
+  const keyOf = (s: S) => ingredientKey(s.ingredient_key!)
+  const bySoonest = (a: S, b: S) => (a.use_by ?? "9999").localeCompare(b.use_by ?? "9999")
+  const exact = have.filter((s) => keyOf(s) === key).sort(bySoonest)
+  const near = have.filter((s) => keyOf(s) !== key && sameFood(key, keyOf(s))).sort(bySoonest)
+  return [...exact, ...near]
 }

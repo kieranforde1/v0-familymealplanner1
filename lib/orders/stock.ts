@@ -5,7 +5,7 @@ import { selectIn } from "@/lib/supabase/paged"
 import { aggregateNeeds, ingredientKey, type PantryStock } from "@/lib/shopping/aggregate"
 import { convertQuantity } from "@/lib/utils/quantity"
 import { ukDate } from "./parse-email"
-import { addDays, HOME_FROZEN_DAYS } from "./freezer"
+import { addDays, HOME_FROZEN_DAYS, stockFor } from "./freezer"
 
 export interface StockItem {
   id: string
@@ -93,7 +93,7 @@ export async function useStockForRecipe(
   const changed: string[] = []
   const now = new Date().toISOString()
   for (const need of needs) {
-    const items = stock.filter((s) => s.ingredient_key && ingredientKey(s.ingredient_key) === need.key && s.quantity > 0)
+    const items = stockFor(need.key, stock)
     if (items.length === 0) continue
     // Unknown amounts: a fresh item is usually used up by the recipe, a cupboard one isn't
     let remaining: number | null = need.quantity ? need.quantity.qty : null
