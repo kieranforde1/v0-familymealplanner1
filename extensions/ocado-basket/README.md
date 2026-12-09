@@ -6,7 +6,8 @@ products to your Ocado basket.
 
 **Status:** both buttons use the requests Ocado's own site makes (captured
 December 2026). **Add to Ocado basket** reads what's already in the basket and
-adds on top, never lowering a quantity; anything it couldn't add is listed.
+tops up: each product ends at whichever is larger, what's there or what the
+plan needs. It never lowers a quantity; anything it couldn't add is listed.
 If Ocado changes its site, the meal planner's **Copy basket list** button with
 Claude in Chrome still works.
 

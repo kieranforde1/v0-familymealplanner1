@@ -139,15 +139,17 @@
   const APPLY = "/api/cart/v1/carts/active/apply-quantity?cartProductSorting=CATEGORIES"
 
   /**
-   * Add products to the basket. Adds to what's there; never removes anything.
-   * Ocado's request sets a product's quantity, so it reads the basket first and
-   * sends the new total. In case Ocado ever treats it as an increase instead, the
-   * first product already in the basket is checked against what comes back.
+   * Put the plan's products in the basket, topping up: each product ends up at
+   * whichever is larger, what's already there or what the plan needs. Never
+   * lowers a quantity or removes anything. Ocado's request sets a product's
+   * quantity; in case it ever adds instead, the first change to a product that's
+   * already in the basket is checked against the basket Ocado sends back.
    * @param {Array<{sku: string|null, url: string|null, name: string, quantity: number}>} lines
-   * @returns {Promise<{failed: string[]}>} names of products that couldn't be added
+   * @returns {Promise<{failed: string[], alreadyThere: string[]}>}
    */
   async function addToBasket(lines) {
     const failed = []
+    const alreadyThere = []
     const want = new Map()
     const names = new Map()
     for (const line of lines) {
@@ -158,13 +160,13 @@
         names.set(line.sku, line.name)
       }
     }
-    if (want.size === 0) return { failed }
+    if (want.size === 0) return { failed, alreadyThere }
 
     let current
     try {
       current = await basketQuantities([...want.keys()])
     } catch (e) {
-      return { failed: [...failed, ...[...want.keys()].map((id) => `${names.get(id)} (${e.message})`)] }
+      return { failed: [...failed, ...[...want.keys()].map((id) => `${names.get(id)} (${e.message})`)], alreadyThere }
     }
 
     const send = async (items) => quantitiesIn(await api(APPLY, "POST", items))
@@ -172,7 +174,7 @@
       if (result.get(id) !== expected) failed.push(`${names.get(id)} (basket shows ${result.get(id) ?? 0}, expected ${expected})`)
     }
 
-    // Not in the basket yet: total and increase are the same thing
+    // Not in the basket yet: setting and adding are the same thing
     const fresh = [...want].filter(([id]) => !current.get(id))
     if (fresh.length) {
       try {
@@ -183,23 +185,29 @@
       }
     }
 
-    // Already in the basket: send the new total, checking the first one
-    let increases = false
-    for (const [i, [id, n]] of [...want].filter(([id]) => current.get(id)).entries()) {
-      const have = current.get(id)
+    // Already in the basket: enough there, or top up to what the plan needs
+    let adds = false
+    let checked = false
+    for (const [id, n] of want) {
+      const have = current.get(id) ?? 0
+      if (!have) continue
+      if (have >= n) {
+        alreadyThere.push(`${names.get(id)} (${have} in basket)`)
+        continue
+      }
       try {
-        const result = await send([{ productId: id, quantity: increases ? n : have + n }])
-        if (i === 0 && result.get(id) === have + have + n) {
-          // It added instead of setting: undo the extra and send increases from now on
-          increases = true
-          const fixed = await send([{ productId: id, quantity: -have }])
-          check(fixed, id, have + n)
-        } else check(result, id, have + n)
+        const result = await send([{ productId: id, quantity: adds ? n - have : n }])
+        if (!checked && result.get(id) === have + n) {
+          // It added instead of setting: take the extra back off, and send differences from now on
+          adds = true
+          check(await send([{ productId: id, quantity: -have }]), id, n)
+        } else check(result, id, n)
+        checked = true
       } catch (e) {
         failed.push(`${names.get(id)} (${e.message})`)
       }
     }
-    return { failed }
+    return { failed, alreadyThere }
   }
 
   window.__mealPlannerOcado = { searchProducts, addToBasket }
