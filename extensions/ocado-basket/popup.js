@@ -24,9 +24,11 @@ async function ocadoTab() {
 
 // Runs a function from ocado-adapter.js inside the Ocado tab
 async function inOcado(tab, name, arg) {
-  await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["ocado-adapter.js"] })
+  // The page's own context ("MAIN"), so the adapter can read the page's security token
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["ocado-adapter.js"], world: "MAIN" })
   const [result] = await chrome.scripting.executeScript({
     target: { tabId: tab.id },
+    world: "MAIN",
     func: (fn, a) => window.__mealPlannerOcado[fn](a),
     args: [name, arg],
   })

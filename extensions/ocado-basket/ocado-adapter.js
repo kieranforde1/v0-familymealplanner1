@@ -2,9 +2,8 @@
 // only this file needs updating. It runs inside the ocado.com tab, so requests
 // go out as the logged-in user, from Ocado's own page.
 //
-// searchProducts uses the request Ocado's search page makes (captured from the
-// site in December 2026). addToBasket isn't finished: it needs the body of
-// Ocado's add-to-basket request (see README.md).
+// Both functions use the requests Ocado's own site makes (captured December
+// 2026): search, product details (for what's in the basket) and apply-quantity.
 
 ;(() => {
   if (window.__mealPlannerOcado) return
@@ -72,24 +71,129 @@
     return out
   }
 
+  // The token Ocado's site sends with changes (x-csrf-token)
+  function csrfToken() {
+    const cookie = document.cookie.split("; ").find((c) => /csrf|xsrf/i.test(c.split("=")[0]))
+    if (cookie) return decodeURIComponent(cookie.split("=").slice(1).join("="))
+    const meta = document.querySelector('meta[name*="csrf" i]')
+    if (meta?.content) return meta.content
+    // The page's own state objects (e.g. window.__…State__)
+    const seen = new Set()
+    const find = (o, depth) => {
+      if (!o || typeof o !== "object" || seen.has(o) || depth > 6) return null
+      seen.add(o)
+      for (const k of Object.keys(o)) {
+        let v
+        try {
+          v = o[k]
+        } catch {
+          continue
+        }
+        if (/csrf/i.test(k) && typeof v === "string" && v.length >= 8) return v
+        if (/csrf/i.test(k) && v && typeof v === "object" && typeof v.token === "string") return v.token
+        const found = find(v, depth + 1)
+        if (found) return found
+      }
+      return null
+    }
+    for (const k of Object.keys(window).filter((k) => /csrf|__.*state/i.test(k))) {
+      if (/csrf/i.test(k) && typeof window[k] === "string") return window[k]
+      const found = find(window[k], 0)
+      if (found) return found
+    }
+    return null
+  }
+
+  async function api(path, method, body) {
+    const token = csrfToken()
+    if (!token) throw new Error("couldn't find Ocado's security token on the page; reload ocado.com and try again")
+    const res = await fetch(path, {
+      method,
+      credentials: "include",
+      headers: { ...API_HEADERS, "content-type": "application/json; charset=utf-8", "x-csrf-token": token },
+      body: JSON.stringify(body),
+    })
+    if (!res.ok) throw new Error(`Ocado returned ${res.status}`)
+    return res.json()
+  }
+
+  // How many of each product are in the basket now
+  async function basketQuantities(ids) {
+    const json = await api("/api/webproductpagews/v6/products", "PUT", ids)
+    const list = Array.isArray(json) ? json : json.products ?? []
+    return new Map(list.map((p) => [p.productId, Number(p.quantityInBasket ?? 0)]))
+  }
+
+  // Quantities from the basket Ocado sends back after a change
+  function quantitiesIn(cart) {
+    const out = new Map()
+    for (const group of cart?.basketUpdateResult?.itemGroups ?? []) {
+      for (const item of group.items ?? []) out.set(item.productId, Number(item.quantity ?? 0))
+    }
+    return out
+  }
+
+  const APPLY = "/api/cart/v1/carts/active/apply-quantity?cartProductSorting=CATEGORIES"
+
   /**
    * Add products to the basket. Adds to what's there; never removes anything.
+   * Ocado's request sets a product's quantity, so it reads the basket first and
+   * sends the new total. In case Ocado ever treats it as an increase instead, the
+   * first product already in the basket is checked against what comes back.
    * @param {Array<{sku: string|null, url: string|null, name: string, quantity: number}>} lines
    * @returns {Promise<{failed: string[]}>} names of products that couldn't be added
    */
   async function addToBasket(lines) {
     const failed = []
+    const want = new Map()
+    const names = new Map()
     for (const line of lines) {
-      if (!line.sku) {
-        failed.push(`${line.name} (no Ocado id)`)
-        continue
+      const n = Math.max(0, Math.round(Number(line.quantity) || 0))
+      if (!line.sku) failed.push(`${line.name} (no Ocado id)`)
+      else if (n > 0) {
+        want.set(line.sku, (want.get(line.sku) ?? 0) + n)
+        names.set(line.sku, line.name)
       }
+    }
+    if (want.size === 0) return { failed }
+
+    let current
+    try {
+      current = await basketQuantities([...want.keys()])
+    } catch (e) {
+      return { failed: [...failed, ...[...want.keys()].map((id) => `${names.get(id)} (${e.message})`)] }
+    }
+
+    const send = async (items) => quantitiesIn(await api(APPLY, "POST", items))
+    const check = (result, id, expected) => {
+      if (result.get(id) !== expected) failed.push(`${names.get(id)} (basket shows ${result.get(id) ?? 0}, expected ${expected})`)
+    }
+
+    // Not in the basket yet: total and increase are the same thing
+    const fresh = [...want].filter(([id]) => !current.get(id))
+    if (fresh.length) {
       try {
-        // TODO: replace with the add-to-basket request found in DevTools. It may
-        // need a CSRF token from the page or a cookie; copy what the site sends.
-        throw new Error("addToBasket isn't set up yet: see extensions/ocado-basket/README.md")
+        const result = await send(fresh.map(([productId, quantity]) => ({ productId, quantity })))
+        for (const [id, n] of fresh) check(result, id, n)
       } catch (e) {
-        failed.push(`${line.name} (${e.message})`)
+        for (const [id] of fresh) failed.push(`${names.get(id)} (${e.message})`)
+      }
+    }
+
+    // Already in the basket: send the new total, checking the first one
+    let increases = false
+    for (const [i, [id, n]] of [...want].filter(([id]) => current.get(id)).entries()) {
+      const have = current.get(id)
+      try {
+        const result = await send([{ productId: id, quantity: increases ? n : have + n }])
+        if (i === 0 && result.get(id) === have + have + n) {
+          // It added instead of setting: undo the extra and send increases from now on
+          increases = true
+          const fixed = await send([{ productId: id, quantity: -have }])
+          check(fixed, id, have + n)
+        } else check(result, id, have + n)
+      } catch (e) {
+        failed.push(`${names.get(id)} (${e.message})`)
       }
     }
     return { failed }
