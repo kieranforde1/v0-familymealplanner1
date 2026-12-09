@@ -4,6 +4,7 @@
 import { supabaseAdmin } from "@/lib/supabase/server"
 import { selectAll } from "@/lib/supabase/paged"
 import type { BaseUnit } from "@/lib/utils/quantity"
+import { parsePackSize } from "./pack-size"
 import type { Candidate } from "./select-product"
 
 export interface CatalogueProduct {
@@ -92,12 +93,14 @@ export async function loadCatalogue(): Promise<CatalogueProduct[]> {
   for (const [k, h] of history) {
     if (seen.has(k)) continue
     const profile = profileByName.get(k)
+    // Until a product is profiled, its name usually says the size ("... 500g")
+    const fromName = profile?.pack_qty != null ? null : parsePackSize(h.name)
     out.push({
       id: `h:${h.name}`,
       name: h.name,
       pricePence: Math.round(h.unit),
-      packQty: profile?.pack_qty != null ? Number(profile.pack_qty) : null,
-      packUnit: (profile?.pack_unit as BaseUnit) ?? null,
+      packQty: profile?.pack_qty != null ? Number(profile.pack_qty) : (fromName?.qty ?? null),
+      packUnit: profile?.pack_qty != null ? ((profile.pack_unit as BaseUnit) ?? null) : (fromName?.unit ?? null),
       multibuy: null,
       ingredientKey: profile?.ingredient_key ?? null,
       category: profile?.category ?? null,
