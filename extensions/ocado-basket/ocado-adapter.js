@@ -162,9 +162,10 @@
    * already in the basket is checked against the basket Ocado sends back.
    * @param {Array<{sku: string|null, url: string|null, name: string, quantity: number}>} lines
    *   Lines without a sku are looked up on Ocado by name.
-   * @returns {Promise<{failed: string[], alreadyThere: string[]}>}
+   * @returns {Promise<{added: number, failed: string[], alreadyThere: string[]}>}
    */
   async function addToBasket(lines) {
+    let added = 0
     const failed = []
     const alreadyThere = []
     const want = new Map()
@@ -184,18 +185,23 @@
         names.set(line.sku, line.name)
       }
     }
-    if (want.size === 0) return { failed, alreadyThere }
+    if (want.size === 0) return { added, failed, alreadyThere }
 
     let current
     try {
       current = await basketQuantities([...want.keys()])
     } catch (e) {
-      return { failed: [...failed, ...[...want.keys()].map((id) => `${names.get(id)} (${e.message})`)], alreadyThere }
+      return { added, failed: [...failed, ...[...want.keys()].map((id) => `${names.get(id)} (${e.message})`)], alreadyThere }
     }
 
     const send = async (items) => quantitiesIn(await api(APPLY, "POST", items))
     const check = (result, id, expected) => {
-      if (result.get(id) !== expected) failed.push(`${names.get(id)} (basket shows ${result.get(id) ?? 0}, expected ${expected})`)
+      if (result.get(id) !== expected) {
+        failed.push(`${names.get(id)} (basket shows ${result.get(id) ?? 0}, expected ${expected})`)
+        return false
+      }
+      added += 1
+      return true
     }
 
     // Not in the basket yet: setting and adding are the same thing
@@ -231,7 +237,7 @@
         failed.push(`${names.get(id)} (${e.message})`)
       }
     }
-    return { failed, alreadyThere }
+    return { added, failed, alreadyThere }
   }
 
   window.__mealPlannerOcado = { searchProducts, addToBasket }

@@ -57,7 +57,7 @@ The shopping list's **Ocado basket** button (`components/ocado-basket.tsx`) work
 - `lib/utils/quantity.ts` parses free-text amounts into g / ml / counts; `lib/shopping/aggregate.ts` adds them up across recipes (the shopping list uses this too).
 - `lib/ocado/select-product.ts` is the value rule: lowest price per unit, limited to products costing at most the cheapest option plus max(£ allowance, % allowance), with an overbuy cap for perishables. Allowances are per shelf life and editable in the UI (stored in `app_settings`).
 - Products and which ones suit each ingredient are in `ocado_products` and `ingredient_product_links`; baskets in `basket_runs`.
-- Ocado has no public API. Products get in via the review screen, a pasted JSON list (e.g. from Claude in Chrome), or the Chrome extension in `extensions/ocado-basket/`, whose `ocado-adapter.js` still needs Ocado's search and add-to-basket requests filling in.
+- Ocado has no public API. Products get in via the review screen, a pasted JSON list (e.g. from Claude in Chrome), or the Chrome extension in `extensions/ocado-basket/`, whose `ocado-adapter.js` searches Ocado, tops up basket quantities, and adds ticked regulars inside a logged-in `ocado.com` tab.
 - Ingredient categories come from `lib/utils/categorize.ts` (used by the recipe parser).
 - Portions per recipe per week are stored on `shopping_list_recipes.portions`; shopping-list ticks are in `shopping_lists.in_cart` (synced across devices).
 - Pantry items can carry a quantity (`pantry_items.qty`/`unit`): the basket buys only the shortfall, and **Mark as bought** adds long-life leftovers to the pantry and takes off what the recipes use (`/api/ocado/plan/[id]/bought`).

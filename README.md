@@ -9,9 +9,11 @@ A meal planner for one household. Keep your recipes in one place, pick the week'
 
 ## What it does
 
-- **Weekly plan.** Choose meals from your library and turn them into a shopping list.
-- **Shopping list.** Ingredients from the recipes you picked, in shop sections such as dairy and freezer.
-- **Recipe library.** Search, rate and filter by cooking time, protein, diet, popularity or what's in your pantry.
+- **Weekly plan.** Choose meals from your library, schedule slots or freezer portions, get defrost reminders and "use it up" suggestions, and turn the plan into a shopping list.
+- **Shopping list & Ocado basket.** Aggregates metric ingredient amounts into shop sections, picks best-value Ocado products, checks pasted notes or baskets for cheaper swaps, and fills your Ocado cart via the Chrome extension (`extensions/ocado-basket/`).
+- **Stock, freezer & receipts.** Builds house stock and estimated use-by dates from Ocado emails (`integrations/gmail-ocado/`) or photographed shop receipts, tracks home-frozen meals, and deducts stock when meals are marked cooked.
+- **Spending insights.** Tracks weekly spend, 8-week trends, meal-plan spend share, price changes, doorstep returns and food waste.
+- **Recipe library.** Search, rate, view estimated cost per portion, and filter by cooking time, protein, diet, popularity or what's in your pantry.
 - **Add recipes your way.** Import from a web page or photos, paste text or JSON, or type one in. Claude reads pages and photos, and you review the result before saving.
 - **Cooking view.** Scales ingredients to the number of portions and converts them to metric.
 - **Edit with AI.** Ask Claude for suggestions, a specific change or a calorie estimate.
@@ -37,6 +39,13 @@ Create a project at [supabase.com](https://supabase.com). Open the SQL editor an
 5. `006_add_recipe_servings.sql`
 6. `007_add_recipe_calories.sql`
 7. `008_grant_access.sql`
+8. `009_ocado_basket.sql`
+9. `010_portions_pantry_qty_cart.sql`
+10. `011_basket_bought.sql`
+11. `012_orders_stock_meals.sql`
+12. `013_freezer_past_orders.sql`
+13. `014_receipt_lines.sql`
+14. `015_shop_receipts.sql`
 
 Skip `002_seed_sample_data.sql`, `003_disable_email_confirmation.sql` and `supabase/migrations/`. They're from an older version that had user accounts.
 
@@ -52,10 +61,11 @@ cp .env.example .env.local
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase project. Both are public by design. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Full access to your database. Keep it secret. |
-| `ANTHROPIC_API_KEY` | The AI recipe features. |
+| `ANTHROPIC_API_KEY` | The AI recipe, receipt and product-profiling features. |
 | `APP_PASSPHRASE` | What you type to log in. At least 4 characters, but longer is safer. |
 | `SESSION_SECRET` | Signs the login cookie. At least 32 characters. |
 | `CRON_SECRET` | Lets the keep-alive job in. Use a long random value. |
+| `OCADO_EXTENSION_TOKEN` | Optional (at least 32 characters). Lets the Ocado Chrome extension (`extensions/ocado-basket/`) and Gmail sync script (`integrations/gmail-ocado/`) call `/api/ocado/*`. |
 
 To make a long random value:
 

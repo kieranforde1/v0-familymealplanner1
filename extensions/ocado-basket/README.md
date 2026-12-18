@@ -29,17 +29,23 @@ Claude in Chrome still works.
 3. Click the extension: **Find products** fills in missing ingredients, then
    check the choices in the meal planner; **Add to Ocado basket** adds them.
 
-## Finishing `ocado-adapter.js`
+## Maintaining `ocado-adapter.js`
+
+All Ocado-specific requests live in `ocado-adapter.js` (`searchProducts`,
+`basketQuantities` and `addToBasket`), running inside the `ocado.com` tab so
+`fetch` uses your logged-in cookies and `window.__INITIAL_STATE__.session.csrf`.
+
+If Ocado changes its site endpoints:
 
 1. Log in to ocado.com in Chrome, open DevTools → Network, filter by Fetch/XHR.
-2. Search for something (e.g. "olive oil"). Find the request that returns the
-   results as JSON. Note its URL, method, headers and where each product's id,
-   name, pack size, price, offer and availability are in the response.
-3. Click **Add** on a product. Note that request too: URL, method, body, and any
-   token header (often a CSRF token read from a cookie or a `<meta>` tag).
-4. Fill in `searchProducts` and `addToBasket` with those requests. Both run
-   inside the Ocado tab, so `fetch` sends your Ocado cookies.
+2. Search for an ingredient (e.g. "olive oil") and inspect the search JSON
+   request (`productId`, `name`, `packSizeDescription`, `price`, `promoPrice`,
+   `promotions`, `available`).
+3. Click **Add** on a product and inspect the cart update request (URL, method,
+   payload and `x-csrf-token` header).
+4. Update the matching paths/fields in `ocado-adapter.js` and reload the
+   unpacked extension at `chrome://extensions`.
 
-Automating your own account like this is probably against Ocado's terms, and
+Automating your own account like this may conflict with Ocado's terms, and
 Ocado can change these requests at any time. Keep all Ocado-specific code in
 `ocado-adapter.js`.
