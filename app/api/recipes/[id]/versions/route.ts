@@ -1,3 +1,4 @@
+import { replaceRecipeParts } from "@/lib/recipes/replace-parts"
 import { supabaseAdmin } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
@@ -33,15 +34,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       .single()
     if (fetchError || !version) return NextResponse.json({ error: "Version not found" }, { status: 404 })
 
-    // Apply the snapshot via the same PUT logic (triggers another version save first)
-    const restoreUrl = new URL(`/api/recipes/${recipeId}`, "http://localhost")
-    const restoreRes = await fetch(restoreUrl.toString().replace("http://localhost", ""), {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(version.snapshot),
-    })
-
-    // Direct restore — bypass the internal fetch by doing the work inline
     const snap = version.snapshot as any
     const { name, cooking_time, image, ingredients, instructions } = snap
 
@@ -68,28 +60,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
 
     // Update recipe row
-    await supabaseAdmin.from("recipes").update({
+    const { error: updateError } = await supabaseAdmin.from("recipes").update({
       name, cooking_time, image, updated_at: new Date().toISOString(),
     }).eq("id", recipeId)
+    if (updateError) throw updateError
 
-    // Replace ingredients and instructions
-    await supabaseAdmin.from("ingredients").delete().eq("recipe_id", recipeId)
-    await supabaseAdmin.from("instructions").delete().eq("recipe_id", recipeId)
-
-    if (ingredients?.length) {
-      await supabaseAdmin.from("ingredients").insert(
-        ingredients.map((ing: any) => ({
-          recipe_id: recipeId, item: ing.item, amount: ing.amount, category: ing.category,
-        }))
-      )
-    }
-    if (instructions?.length) {
-      await supabaseAdmin.from("instructions").insert(
-        instructions.map((inst: string, index: number) => ({
-          recipe_id: recipeId, step_number: index + 1, instruction: inst,
-        }))
-      )
-    }
+    await replaceRecipeParts(recipeId, ingredients ?? [], instructions ?? [])
 
     // Prune old versions
     const { data: allVersions } = await supabaseAdmin
