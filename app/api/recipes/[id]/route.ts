@@ -1,4 +1,5 @@
 import { cleanMealTypes } from "@/lib/meals"
+import { replaceRecipeParts } from "@/lib/recipes/replace-parts"
 import { supabaseAdmin } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
@@ -60,36 +61,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
     if (recipeError) throw recipeError
 
-    // Delete existing ingredients and instructions
-    await supabaseAdmin.from("ingredients").delete().eq("recipe_id", recipeId)
-    await supabaseAdmin.from("instructions").delete().eq("recipe_id", recipeId)
-
-    // Insert new ingredients
-    if (ingredients && ingredients.length > 0) {
-      const { error: ingredientsError } = await supabaseAdmin.from("ingredients").insert(
-        ingredients.map((ing: any) => ({
-          recipe_id: recipeId,
-          item: ing.item,
-          amount: ing.amount,
-          category: ing.category,
-        })),
-      )
-
-      if (ingredientsError) throw ingredientsError
-    }
-
-    // Insert new instructions
-    if (instructions && instructions.length > 0) {
-      const { error: instructionsError } = await supabaseAdmin.from("instructions").insert(
-        instructions.map((inst: string, index: number) => ({
-          recipe_id: recipeId,
-          step_number: index + 1,
-          instruction: inst,
-        })),
-      )
-
-      if (instructionsError) throw instructionsError
-    }
+    await replaceRecipeParts(recipeId, ingredients ?? [], instructions ?? [])
 
     // Fetch the updated recipe with nested data
     const { data: updatedRecipe } = await supabaseAdmin
