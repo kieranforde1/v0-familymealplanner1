@@ -81,7 +81,7 @@ export function EditRecipeDialog({
   }, [recipe])
 
   const addIngredient = () => {
-    setIngredients([...ingredients, { item: "", amount: "", category: "other" }])
+    setIngredients([...ingredients, { item: "", amount: "", category: "cupboard" }])
   }
 
   const removeIngredient = (index: number) => {
@@ -255,12 +255,12 @@ export function EditRecipeDialog({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="produce">Produce</SelectItem>
+                        <SelectItem value="fruit & veg">Fruit & veg</SelectItem>
                         <SelectItem value="meat">Meat</SelectItem>
                         <SelectItem value="dairy">Dairy</SelectItem>
-                        <SelectItem value="pantry">Pantry</SelectItem>
-                        <SelectItem value="frozen">Frozen</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
+                        <SelectItem value="cupboard">Cupboard</SelectItem>
+                        <SelectItem value="bread">Bread</SelectItem>
+                        <SelectItem value="freezer">Freezer</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
