@@ -39,8 +39,10 @@ export async function POST(req: Request) {
 
     let previous: { id: string; items: PlanItem[] } | null = null
     if (typeof body?.runId === "string") {
-      const { data: run, error } = await supabaseAdmin.from("basket_runs").select("id, items").eq("id", body.runId).maybeSingle()
+      const { data: run, error } = await supabaseAdmin.from("basket_runs").select("id, items, status").eq("id", body.runId).maybeSingle()
       if (error) throw error
+      // Recalculating would make it a draft again, so it could be marked as bought (and change the pantry) twice
+      if (run?.status === "bought") return NextResponse.json({ error: "Already marked as bought" }, { status: 409 })
       previous = run as any
     }
     if (previous) items = carryOverChoices(items, previous.items ?? [])
