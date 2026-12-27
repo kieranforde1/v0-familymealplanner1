@@ -58,10 +58,20 @@ async function findOrder(by: { confirmationRef?: string | null; orderNo?: string
 }
 
 async function replaceLines(orderId: string, lines: ParsedEmail["lines"]) {
-  const { error: delError } = await supabaseAdmin.from("ocado_order_lines").delete().eq("order_id", orderId)
-  if (delError) throw delError
-  if (lines.length === 0) return
-  const { error } = await supabaseAdmin.from("ocado_order_lines").insert(
+  if (lines.length === 0) {
+    const { error } = await supabaseAdmin.from("ocado_order_lines").delete().eq("order_id", orderId)
+    if (error) throw error
+    return
+  }
+  // Insert replacement lines before deleting old ones so a failed insert never leaves an order empty
+  const { data: existing, error: selError } = await supabaseAdmin
+    .from("ocado_order_lines")
+    .select("id")
+    .eq("order_id", orderId)
+  if (selError) throw selError
+  const oldIds = (existing ?? []).map((r) => r.id)
+
+  const { error: insError } = await supabaseAdmin.from("ocado_order_lines").insert(
     lines.map((l) => ({
       order_id: orderId,
       product_name: l.name,
@@ -70,7 +80,17 @@ async function replaceLines(orderId: string, lines: ParsedEmail["lines"]) {
       substitute: !!l.substitute,
     })),
   )
-  if (error) throw error
+  if (insError) throw insError
+
+  if (oldIds.length > 0) {
+    const { error: delError } = await selectIn(oldIds, (chunk) =>
+      supabaseAdmin.from("ocado_order_lines").delete().in("id", chunk).select("id"),
+    ).then(
+      () => ({ error: null }),
+      (e) => ({ error: e }),
+    )
+    if (delError) throw delError
+  }
 }
 
 /** Applies one email. Safe to call again with the same email. */

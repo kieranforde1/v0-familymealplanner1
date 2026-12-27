@@ -1,4 +1,5 @@
 import { getAnthropicClient } from "@/lib/anthropic/client"
+import { fetchPublicHtml, SafeFetchError } from "@/lib/utils/safe-fetch"
 import { NextResponse } from "next/server"
 
 export const maxDuration = 60
@@ -70,38 +71,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Missing URL" }, { status: 400 })
     }
 
-    let parsedUrl: URL
-    try {
-      parsedUrl = new URL(url)
-    } catch {
-      return NextResponse.json({ error: "Invalid URL" }, { status: 400 })
-    }
-
-    if (!["http:", "https:"].includes(parsedUrl.protocol)) {
-      return NextResponse.json({ error: "Only http and https URLs are supported" }, { status: 400 })
-    }
-
-    const pageRes = await fetch(url, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; RecipeImporter/1.0)",
-        "Accept": "text/html,application/xhtml+xml",
-      },
-      signal: AbortSignal.timeout(15000),
-    })
-
-    if (!pageRes.ok) {
-      return NextResponse.json(
-        { error: `Could not fetch that page (${pageRes.status})` },
-        { status: 422 },
-      )
-    }
-
-    const contentType = pageRes.headers.get("content-type") ?? ""
-    if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
-      return NextResponse.json({ error: "URL does not point to an HTML page" }, { status: 422 })
-    }
-
-    const html = await pageRes.text()
+    const html = await fetchPublicHtml(url)
     const pageText = extractTextFromHtml(html)
 
     const response = await anthropic.messages.create({
@@ -120,6 +90,9 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ data: parsed })
   } catch (error) {
+    if (error instanceof SafeFetchError) {
+      return NextResponse.json({ error: error.message }, { status: error.status })
+    }
     console.error("[import-from-url] Error:", error)
     if (error instanceof SyntaxError) {
       return NextResponse.json({ error: "Couldn't parse a recipe from that page." }, { status: 422 })

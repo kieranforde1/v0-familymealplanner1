@@ -36,8 +36,14 @@ async function inOcado(tab, name, arg) {
   return result.result
 }
 
+function setBusy(busy) {
+  $("find").disabled = busy
+  $("add").disabled = busy
+}
+
 function render() {
-  const toBuy = run.items.filter((i) => !i.skip)
+  const items = Array.isArray(run?.items) ? run.items : []
+  const toBuy = items.filter((i) => !i.skip)
   const ready = toBuy.filter((i) => i.choice)
   const missing = toBuy.filter((i) => !i.choice)
   const total = ready.reduce((s, i) => s + i.choice.costPence, 0)
@@ -65,9 +71,19 @@ async function load() {
     $("summary").textContent = "Set the meal planner address and token in the extension's options first."
     return
   }
-  run = await app("/api/ocado/plan")
+  settings.appUrl = settings.appUrl.replace(/\/+$/, "")
+  try {
+    run = await app("/api/ocado/plan")
+  } catch (e) {
+    $("summary").textContent =
+      e.message === "No basket yet"
+        ? "No basket yet. Open Shopping list → Ocado basket in the meal planner first."
+        : e.message
+    return
+  }
   // Ticked regulars from the meal planner, except ones a recipe ingredient already covers
-  const keys = new Set(run.items.map((i) => i.ingredientKey))
+  const items = Array.isArray(run?.items) ? run.items : []
+  const keys = new Set(items.map((i) => i.ingredientKey))
   regulars = ((await app("/api/ocado/regulars").catch(() => [])) ?? []).filter(
     (r) => r.included && (!r.ingredientKey || !keys.has(r.ingredientKey)),
   )
@@ -75,9 +91,11 @@ async function load() {
 }
 
 $("find").addEventListener("click", async () => {
+  setBusy(true)
   try {
     const tab = await ocadoTab()
-    const missing = run.items.filter((i) => !i.skip && !i.choice)
+    const items = Array.isArray(run?.items) ? run.items : []
+    const missing = items.filter((i) => !i.skip && !i.choice)
     for (const [n, item] of missing.entries()) {
       $("status").textContent = `Searching ${n + 1}/${missing.length}: ${item.name}`
       const products = await inOcado(tab, "searchProducts", item.name)
@@ -90,28 +108,42 @@ $("find").addEventListener("click", async () => {
     render()
   } catch (e) {
     $("status").textContent = e.message
+  } finally {
+    setBusy(false)
   }
 })
 
 $("add").addEventListener("click", async () => {
+  setBusy(true)
   try {
     const tab = await ocadoTab()
-    const lines = run.items
+    const items = Array.isArray(run?.items) ? run.items : []
+    const lines = items
       .filter((i) => !i.skip && i.choice)
       .map((i) => ({ sku: i.choice.sku, url: i.choice.url, name: i.choice.name, quantity: i.choice.packs }))
       .concat(regulars.map((r) => ({ sku: null, url: null, name: r.name, quantity: r.quantity })))
     $("status").textContent = "Adding…"
     const result = await inOcado(tab, "addToBasket", lines)
-    await app(`/api/ocado/plan/${run.id}`, { method: "PATCH", body: JSON.stringify({ status: "pushed" }) })
+    const added = result?.added ?? 0
     const failed = result?.failed ?? []
     const there = result?.alreadyThere ?? []
+    if ((added > 0 || there.length > 0) && run.status !== "bought") {
+      await app(`/api/ocado/plan/${run.id}`, { method: "PATCH", body: JSON.stringify({ status: "pushed" }) })
+      run.status = "pushed"
+    }
+    if (added === 0 && there.length === 0) {
+      $("status").textContent = failed.length ? `Couldn't add to basket: ${failed.join(", ")}.` : "Nothing to add."
+      return
+    }
     $("status").textContent = [
-      failed.length ? `Added, except: ${failed.join(", ")}.` : "All added.",
+      failed.length ? `Added ${added}, except: ${failed.join(", ")}.` : added ? "All added." : "",
       there.length ? `Already enough in the basket: ${there.join(", ")}.` : "",
       "Check the basket on Ocado.",
     ].filter(Boolean).join(" ")
   } catch (e) {
     $("status").textContent = e.message
+  } finally {
+    setBusy(false)
   }
 })
 
